@@ -1,17 +1,20 @@
-# CLAN 9QR — التحميل الرسمي
+# CLAN 9QR 3.0
 
-## 🦅 الإصدار المعتمد 2.0.3 (Windows x64)
+الإصدار الرسمي لويندوز 64 بت
 
-[تحميل CLAN-9QR-2.0.3-Windows-x64.zip](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v2.0.3/CLAN-9QR-2.0.3-Windows-x64.zip) · [صفحة الإصدار](https://github.com/abdualhmead/clan-9qr-updates/releases/tag/v2.0.3) · [SHA256 للتحقق](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v2.0.3/SHA256SUMS.txt)
+**[تحميل برنامج التثبيت Setup](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.0/CLAN-9QR-Setup-3.0.0-x64.exe)** · [تحميل النسخة المحمولة ZIP](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.0/CLAN-9QR-3.0.0-Windows-x64.zip) · [ملف التحقق SHA-256](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.0/SHA256SUMS.txt)
 
-1. فك الضغط في مجلد مستقل.
-2. شغّل `CLAN 9QR.exe` من المجلد.
-3. التحديثات اللاحقة للتطبيق تصل من قناة Netlify الموقّعة الحالية؛ لا تحتاج لإعادة تنزيل الحزمة لكل تحديث عادي.
+اختر نسخة واحدة. أغلق التطبيق من أيقونته بجوار الساعة قبل التثبيت أو تبديل المجلد.
 
-Electron 45.8.3 — نفس تطبيق 2.0.3 المعتمد ومفتاح التحقق العام وإعدادات الحسابات والصوت والهوية. هذه حزمة Portable وليست مثبّت NSIS. تحديث محرك Electron نفسه يتطلب استبدال المجلد؛ لا تحذف بيانات المستخدم.
+- **Setup** يثبّت البرنامج لحسابك ويضيفه إلى قائمة ابدأ، مع خيار إنشاء اختصار على سطح المكتب.
+- **ZIP** فك الضغط في مجلد مستقل ثم شغّل `CLAN 9QR.exe` من داخله.
 
-## القناة القديمة 1.0.4
+تستخدم النسختان مجلد بيانات التطبيق نفسه وقناة التحديث الموقّعة. إذا كنت تستخدم 2.0.3، تقدر تستقبل تحديث التطبيق من الإعدادات بدون إعادة التثبيت. للاستخدام من قائمة ابدأ اختر Setup. لا تحذف مجلد بيانات الحساب.
 
-إصدار [1.0.4](https://github.com/abdualhmead/clan-9qr-updates/releases/tag/v1.0.4) متروك فقط للمستخدمين القدامى وملفات تحديثهم. لا تستخدمه للتثبيت الجديد. احتفظنا بعلامة `Latest` الخاصة بالقناة القديمة لأجل توافق `latest.yml` مع اللانشر القديم، أما **الإصدار الرسمي الموصى به فهو 2.0.3** من الرابط أعلاه.
+رقم الإصدار الداخلي 3.0.0. لا يحمل ملف التثبيت شهادة ناشر Windows، وقد يظهر تحذير عند تشغيله. يمكن التحقق من بصمة الملف باستخدام `Get-FileHash` ومطابقتها مع ملف التحقق أعلاه.
 
-No source code, credentials, or private signing keys belong in this public distribution repository.
+[صفحة إصدار 3.0](https://github.com/abdualhmead/clan-9qr-updates/releases/tag/v3.0.0) · [نسخة الويب](https://application-backgrounds.netlify.app)
+
+## الإصدارات السابقة
+
+بقيت علامة Latest للإصدار 1.0.4 من أجل توافق قناة التحديث القديمة. استخدم روابط 3.0 أعلاه للتنزيل الجديد.
