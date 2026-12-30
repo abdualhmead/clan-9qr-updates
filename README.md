@@ -1,20 +1,20 @@
-# CLAN 9QR 3.0.1 R2
+# CLAN 9QR 3.0.3
 
 لانشر ويندوز 64 بت مع التحديث التلقائي الموقّع (V3).
 
-**[تحميل برنامج التثبيت Setup](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.1-r2/CLAN-9QR-Setup-3.0.1-R2-x64.exe)** · [تحميل النسخة المحمولة ZIP](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.1-r2/CLAN-9QR-3.0.1-R2-Windows-x64.zip) · [ملف التحقق SHA-256](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.1-r2/SHA256SUMS.txt)
+**[تحميل برنامج التثبيت Setup](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.3/CLAN-9QR-Setup-3.0.3-x64.exe)** · [تحميل النسخة المحمولة ZIP](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.3/CLAN-9QR-3.0.3-Windows-x64.zip) · [ملف التحقق SHA-256](https://github.com/abdualhmead/clan-9qr-updates/releases/download/v3.0.3/SHA256SUMS.txt)
 
 اختر نسخة واحدة. أغلق التطبيق من أيقونته بجوار الساعة قبل التثبيت أو تبديل المجلد.
 
 - **Setup** يثبّت البرنامج لحسابك ويضيفه إلى قائمة ابدأ، مع خيار إنشاء اختصار على سطح المكتب.
 - **ZIP** فك الضغط في مجلد مستقل ثم شغّل `CLAN 9QR.exe` من داخله.
 
-إذا كانت نسختك أقدم من R2، حتى لو ظهر فيها رقم 3.0.1، ثبّت R2 مرة واحدة للانتقال إلى قناة التحديث الجديدة. تحتفظ النسختان بمجلد بياناتك. بعد الانتقال، يبحث التطبيق عن التحديثات عند التشغيل وكل أربع ساعات ويطبّق التحديث المتاح عند إعادة التشغيل.
+## التحديث التلقائي
 
-رقم التطبيق الداخلي 3.0.1، وR2 هو إصدار اللانشر. لا يحمل ملف التثبيت شهادة ناشر Windows، وقد يظهر تحذير عند تشغيله. يمكن التحقق من بصمة الملف باستخدام `Get-FileHash` ومطابقتها مع ملف التحقق أعلاه.
+إذا كنت تستخدم 3.0.1 R2 أو 3.0.2، يوصلك التحديث الموقّع تلقائيًا. يبحث التطبيق عن التحديثات عند التشغيل وكل أربع ساعات. يمكنك أيضًا اختيار «تحديث التطبيق» من الإعدادات ثم إعادة تشغيله عند اكتمال التنزيل.
 
-[صفحة إصدار 3.0.1 R2](https://github.com/abdualhmead/clan-9qr-updates/releases/tag/v3.0.1-r2) · [نسخة الويب](https://application-backgrounds.netlify.app)
+إذا كنت تستخدم لانشر أقدم من 3.0.1 R2، ثبّت النسخة الحالية مرة واحدة للانتقال إلى قناة V3. ملف latest.yml مخصص للتوافق مع القناة القديمة.
 
-## الإصدارات السابقة
+ملف التثبيت لا يحمل شهادة ناشر Windows وقد يظهر تحذير عند تشغيله. يمكنك مطابقة بصمته مع ملف التحقق أعلاه باستخدام `Get-FileHash`.
 
-بقيت علامة Latest للإصدار 1.0.4 من أجل توافق قناة التحديث القديمة. استخدم روابط 3.0.1 R2 أعلاه للتنزيل الجديد.
+[أحدث إصدار على GitHub](https://github.com/abdualhmead/clan-9qr-updates/releases/latest) · [نسخة الويب](https://application-backgrounds.netlify.app)
