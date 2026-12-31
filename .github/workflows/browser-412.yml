@@ -39,9 +39,9 @@ jobs:
               await p.goto('https://clan-9qr.pages.dev/',{waitUntil:'domcontentloaded'});
               assert((await p.title()).endsWith('4.1.1'));
               old=false;
-              await p.waitForFunction(()=>document.getElementById('updatesPanel')?.dataset.state==='ready',null,{timeout:35000});
+              await p.locator('#updatesPanel[data-state="ready"]').waitFor({state:'attached',timeout:35000});
               console.log('PASS old tab detected live update');
-              await p.waitForFunction(()=>document.title.endsWith('4.1.2'),null,{timeout:140000});
+              await p.locator('title:has-text("4.1.2")').waitFor({state:'attached',timeout:140000});
               await p.locator('#login').waitFor();
               console.log('PASS automatic reload to live 4.1.2');
             }finally{await b.close()}
