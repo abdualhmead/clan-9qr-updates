@@ -45,6 +45,9 @@ jobs:
               await p.waitForEvent('domcontentloaded',{timeout:145000});
               console.log('Reloaded',await p.title());
               assert((await p.title()).endsWith('4.1.2'));
+              await p.locator('#enterApp').waitFor();
+              console.log('PASS automatic upgrade reached unchanged welcome screen');
+              await p.locator('#enterApp').click();
               await p.locator('#login').waitFor();
               console.log('PASS automatic reload to live 4.1.2');
             }finally{await b.close()}
