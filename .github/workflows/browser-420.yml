@@ -1,0 +1,55 @@
+name: Browser 4.1.4 to live 4.2.0
+on:
+  push:
+    branches: [test/windows-4.2.0]
+    paths: [.github/workflows/browser-420.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 7f17713f32f62f492232ddb41f4df426c38c9cca
+          persist-credentials: false
+      - name: Extract verified previous web version
+        run: |
+          node pages.mjs
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1.51.1
+      - name: Open old site, switch server to live Cloudflare and observe idle reload
+        run: |
+          cd "$RUNNER_TEMP/pw"
+          node <<'JS'
+          const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+            const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+            try{
+              const p=await b.newPage({serviceWorkers:'block'});
+              p.on('pageerror',e=>console.log(e.message.slice(0,120)));
+              p.on('framenavigated',()=>console.log('navigation'));
+              let old=true;
+              await p.route('https://clan-9qr.pages.dev/**',route=>{
+                const n=new URL(route.request().url()).pathname.slice(1)||'index.html';
+                if(!old)return route.continue();
+                const f=process.env.GITHUB_WORKSPACE+'/public/'+n;
+                if(!/^[\w.-]+$/.test(n)||!fs.existsSync(f))return route.abort();
+                return route.fulfill({path:f});
+              });
+              await p.goto('https://clan-9qr.pages.dev/',{waitUntil:'domcontentloaded'});
+              assert((await p.title()).endsWith('4.1.4'));
+              old=false;
+              await p.locator('#updatesPanel[data-state="ready"]').waitFor({state:'attached',timeout:35000});
+              console.log('PASS old tab detected live update');
+              await p.waitForEvent('domcontentloaded',{timeout:145000});
+              console.log('Reloaded',await p.title());
+              assert((await p.title()).endsWith('4.2.0'));
+              await p.locator('#enterApp').waitFor();
+              console.log('PASS automatic upgrade reached unchanged welcome screen');
+              await p.locator('#enterApp').click();
+              await p.locator('#login').waitFor();
+              console.log('PASS automatic reload to live 4.2.0');
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
