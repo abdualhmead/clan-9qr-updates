@@ -1,0 +1,69 @@
+name: Sync signed V4 channel to Cloudflare Pages
+on:
+  push:
+    branches: [channel-v4]
+    paths: [manifest.json, pages.mjs, .github/workflows/pages.yml]
+permissions:
+  contents: read
+concurrency:
+  group: clan-9qr-pages-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node pages.mjs
+      - name: Confirm the signed Windows update is available
+        run: |
+          for delay in 0 10 30 60 120; do
+            sleep "$delay"
+            if node pages.mjs feed; then exit 0; fi
+          done
+          exit 1
+      - name: Compare existing site to release
+        run: |
+          if node pages.mjs live; then
+            echo "Current production already matches this signed release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Site needs synchronization." >> "$GITHUB_STEP_SUMMARY"
+          fi
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check Cloudflare authorization
+        env:
+          CONFIGURED: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo "::error::Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Actions secrets and re-run this job."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node pages.mjs
+      - name: Prepare pinned Pages CLI
+        run: npm install --prefix "$RUNNER_TEMP/pages-cli" --no-fund --no-audit wrangler@4.177.0
+      - name: Prevent publishing stale channel
+        run: |
+          test "$(git ls-remote https://github.com/abdualhmead/clan-9qr-updates.git refs/heads/channel-v4 | cut -f1)" = "$GITHUB_SHA"
+          node pages.mjs feed
+      - name: Deploy only browser files to the production branch
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: '"$RUNNER_TEMP/pages-cli/node_modules/.bin/wrangler" pages deploy public --project-name=clan-9qr --branch=main --commit-dirty=true'
+      - name: Verify live site files and headers
+        run: |
+          for delay in 5 10 20 40 90; do
+            sleep "$delay"
+            if node pages.mjs live; then exit 0; fi
+          done
+          exit 1
