@@ -1,0 +1,52 @@
+name: Live Windows 4.1.1 to 4.1.2 smoke test
+on:
+  push:
+    branches: [test/windows-4.1.2]
+    paths: [.github/workflows/smoke-412.yml]
+permissions: {}
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 9
+    steps:
+      - name: Install public launcher and prepare signed 4.1.1 profile
+        shell: pwsh
+        run: |
+          $base='https://github.com/abdualhmead/clan-9qr-updates/releases/download/v4.1.0'
+          $file='CLAN-9QR-Setup-4.1.0-x64.exe'
+          Invoke-WebRequest "$base/$file" -OutFile $file
+          Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile sums.txt
+          $hash=(Get-FileHash $file).Hash
+          if(!(Select-String -Path sums.txt -Pattern "$hash\s+\*?CLAN-9QR-Setup-4\.1\.0-x64\.exe")){ throw "Setup hash mismatch" }
+          $installed=Join-Path $env:RUNNER_TEMP 'Clan412'
+          $p=Start-Process -FilePath ".\$file" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installed`"" -Wait -PassThru
+          if($p.ExitCode -ne 0){throw 'Install failed'}
+          $old='https://raw.githubusercontent.com/abdualhmead/clan-9qr-updates/2e827623a2dde59b77ff91c491f8110d183e3eff'
+          Invoke-WebRequest "$old/manifest.json" -OutFile old.json
+          Invoke-WebRequest "$old/CLAN-9QR-4.1.1.json.gz" -OutFile old.gz
+          @'
+          const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+          const root=path.join(process.env.RUNNER_TEMP,'Clan412','resources','app');
+          const core=require(path.join(root,'update-core.cjs'));
+          const manager=()=>core.manager({dir:path.join(process.env.APPDATA,'CLAN 9QR Beta','signed-updates-v4'),builtin:root,builtinVersion:'4.1.0',key:fs.readFileSync(path.join(root,'update-public.pem')),origin:'https://raw.githubusercontent.com',updatePath:'/abdualhmead/clan-9qr-updates/channel-v4'});
+          let m=manager();m.select();m.stage(fs.readFileSync('old.gz'),fs.readFileSync('old.json'));
+          m=manager();assert.equal(m.select().version,'4.1.1');m.confirm();assert.equal(manager().select().version,'4.1.1');
+          '@ | node
+          if($LASTEXITCODE){throw 'Profile failed'}
+      - name: Observe automatic download, idle relaunch and boot confirmation
+        shell: pwsh
+        run: |
+          $exe=Join-Path $env:RUNNER_TEMP 'Clan412/CLAN 9QR.exe'
+          $stateFile=Join-Path $env:APPDATA 'CLAN 9QR Beta/signed-updates-v4/state.json'
+          $first=Start-Process -FilePath $exe -PassThru
+          for($i=0;$i -lt 240;$i++){
+            Start-Sleep 1
+            $state=Get-Content $stateFile -Raw | ConvertFrom-Json
+            if($state.stable -eq '4.1.2' -and $first.HasExited){
+              Start-Sleep 5
+              if(!(Get-Process -Name 'CLAN 9QR' | Where-Object { $_.Path -eq $exe })){throw 'Exited after upgrade'}
+              Write-Host 'PASS 4.1.1 -> 4.1.2'
+              exit 0
+            }
+          }
+          throw 'No automatic upgrade confirmed'
