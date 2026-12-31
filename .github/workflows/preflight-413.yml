@@ -1,0 +1,51 @@
+name: Check UI and password fields 4.1.3
+on:
+  push:
+    branches: [test/windows-4.1.3]
+    paths: [.github/workflows/preflight-413.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Extract verified previous web version
+        run: |
+          node pages.mjs
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1.51.1
+      - name: Check quick start, login and password fields in Chrome
+        run: |
+          python3 -m http.server 8081 --bind 127.0.0.1 --directory public >/dev/null 2>&1 &
+          cd "$RUNNER_TEMP/pw"
+          node <<'JS'
+          const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+            try{
+              for(const width of [390,1440]){
+                const p=await b.newPage({viewport:{width,height:900},reducedMotion:width===390?'reduce':'no-preference'});
+                const errors=[],requests=[];
+                p.on('pageerror',e=>errors.push(e.message));
+                p.on('request',r=>requests.push(r.url()));
+                await p.goto('http://127.0.0.1:8081/',{waitUntil:'domcontentloaded'});
+                await p.locator('#enterApp').waitFor();
+                assert((await p.title()).endsWith('4.1.3'));
+                for(const n of ['upass','newpass']){
+                  assert.equal(await p.locator('#'+n).getAttribute('minlength'),'6');
+                  assert((await p.locator('#'+n).getAttribute('placeholder')).includes('6'));
+                }
+                if(width===390)assert(!requests.some(u=>u.endsWith('.mp4')));
+                else await p.locator('#entryVideo').evaluate(async v=>{await v.play(); if(v.paused)throw Error('Video not playing')});
+                await p.locator('#enterApp').click();
+                await p.locator('#login').waitFor();
+                assert.deepEqual(errors,[]);
+                console.log('PASS',width,'entry and 6 character password fields');
+                await p.close();
+              }
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
