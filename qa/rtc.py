@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id),el=(tag,s,c)=>{const e=document.createEl
 let me={user_id:'u'+location.pathname.slice(1)},peer=null,ringer=null,closingSession=false;
 let names=Object.fromEntries(Array.from({length:15},(_,i)=>['u'+i,'test'+i]));
 let sent=0,errors=0,issues=0;
-const reportAsync=()=>errors++,say=msg=>{if(msg.startsWith('تعذّر إعداد الاتصال'))issues++};
+const reportAsync=e=>{errors++;console.log('diagnostic',e?.name||'event')},say=msg=>{if(msg.startsWith('تعذّر إعداد الاتصال'))issues++};
 const room={send:async()=>'ok'},notify=async()=>{};
 const db={realtime:{setAuth:async()=>{}},channel(key){
  const bus=new BroadcastChannel(key),callbacks={};
@@ -65,6 +65,7 @@ async def run():
   errors=[]
   async def page(i):
    p=await context.new_page()
+   p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") else None)
    p.on('pageerror',lambda e:errors.append(str(e)[:65]))
    await p.goto('http://localhost/'+str(i))
    await p.add_script_tag(content=setup)

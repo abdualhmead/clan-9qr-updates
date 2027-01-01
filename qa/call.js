@@ -104,14 +104,20 @@ function connect(id) {
   };
   call.peers[id] = p; schedulePeers(owner);
   // Give ICE a chance to finish before any retry, even for simultaneous joins.
-  scheduleIceRecovery(owner,p,15000+Math.random()*2200);
+  scheduleIceRecovery(owner,p,24000+Math.random()*3200);
   return p;
 }
 function scheduleIceRecovery(owner,p,delay=1200){
   if(call!==owner||owner.peers[p.id]!==p||closingSession)return;
   clearTimeout(p.reconnectTimer);
+  // Each pair has a deterministic first responder. Its partner waits for
+  // recovery before trying a second restart. Never race a pending description.
+  const stagger=(p.polite?3600:0)+Math.random()*420;
   p.reconnectTimer=setTimeout(async()=>{
     if(call!==owner||owner.peers[p.id]!==p||closingSession||p.pc.connectionState==="connected")return;
+    if(owner.receiving.has(p.id)||performance.now()-(p.negotiatedAt??-Infinity)<6000){
+      scheduleIceRecovery(owner,p,3000);return;
+    }
     if(navigator.onLine===false||owner.channel?.state!=="joined"){scheduleIceRecovery(owner,p,4000);return;}
     if((p.reconnectAttempts||0)>=4){say("تعذر استعادة صوت "+(names[p.id]||"عضو")+". قد يلزم TURN أو إعادة الاتصال.");return;}
     if(p.makingOffer||p.pc.signalingState!=="stable"){
@@ -125,9 +131,11 @@ function scheduleIceRecovery(owner,p,delay=1200){
     p.reconnectWait=0;
     p.reconnectAttempts=(p.reconnectAttempts||0)+1;p.makingOffer=true;
     try{const offer=await p.pc.createOffer({iceRestart:true});if(call!==owner||owner.peers[p.id]!==p)return;await p.pc.setLocalDescription(offer);await signal(p.id,{sdp:p.pc.localDescription},owner);}
-    catch{reportAsync();}
+    catch(e){
+      if(owner===call&&owner.peers[p.id]===p&&p.pc.connectionState!=="closed")reportAsync(e);
+    }
     finally{p.makingOffer=false;if(call===owner&&owner.peers[p.id]===p&&p.pc.connectionState!=="connected")scheduleIceRecovery(owner,p,Math.min(30000,5000*2**(p.reconnectAttempts-1))+Math.random()*1000);}
-  },delay);
+  },delay+stagger);
 }
 window.addEventListener("online",()=>{if(call)for(const p of Object.values(call.peers)){p.reconnectAttempts=0;scheduleIceRecovery(call,p,750);}});
 function drop(id) {
@@ -138,6 +146,16 @@ async function onSignal(s) {
   if (!call || !me || closingSession || !s?.from || !names[s.from] || s.from === me.user_id || (s.to && s.to !== me.user_id) || (call.who&&s.from!==call.who)) return;
   const owner=call;
   if (s.join) {
+    if(!owner.who&&s.v===2&&!owner.peers[s.from]){
+      // Spread the initial offers across the room instead of starting every
+      // microphone and ICE negotiation at the same instant.
+      const ids=Object.keys(names).sort();
+      if(ids.length>=7){
+        const slot=(ids.indexOf(me.user_id)-ids.indexOf(s.from)+ids.length)%ids.length;
+        await new Promise(done=>setTimeout(done,Math.min(slot,15)*48));
+        if(call!==owner||owner.ended||!names[s.from])return;
+      }
+    }
     const p = call.peers[s.from] || connect(s.from);
     // Existing peer and newly joined peer both initiate; polite peer resolves glare below.
     if (p.pc.connectionState==="connected")return;
@@ -159,6 +177,7 @@ async function onSignal(s) {
     if (p.ignoreOffer) return;
     if (collision) await p.pc.setLocalDescription({ type: "rollback" });
     await p.pc.setRemoteDescription(s.sdp);
+    p.negotiatedAt=performance.now();
     for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c);
     if (s.sdp.type === "offer") {
       await p.pc.setLocalDescription(await p.pc.createAnswer());
