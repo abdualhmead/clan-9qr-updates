@@ -1,0 +1,74 @@
+name: Audio 450 test
+on:
+  push:
+    branches: [lab/audio450]
+permissions:
+  id-token: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: pip install -q playwright==1.55.0
+      - name: Verify twenty audio sessions
+        shell: python
+        run: |
+          import os, asyncio, uuid
+          from playwright.async_api import async_playwright
+          async def main():
+           async with async_playwright() as p:
+            api=await p.request.new_context()
+            tok=await api.get(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=9qr-voice-test-450',headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+            token=(await tok.json())['value']
+            b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required','--disable-renderer-backgrounding','--disable-background-timer-throttling'])
+            page=await b.new_page()
+            ids=[str(uuid.uuid4()) for _ in range(21)]
+            async def rpc(i,a,payload={}):
+             r=await api.post('https://bnhhacsgtwujtwqdosgj.supabase.co/functions/v1/clan-audio-probe',headers={'Authorization':'Bearer '+token},data=dict(n=ids[i],id=i,action=a,payload=payload))
+             if not r.ok: raise RuntimeError('CHECK HTTP '+str(r.status)+' '+a)
+             data=await r.json()
+             if data.get('mode')=='mesh': raise RuntimeError('CHECK fallback '+a+' '+str(i))
+             return data
+            await page.expose_function('rpc',rpc)
+            try:
+             await page.evaluate("""async()=>{
+             const wait=n=>new Promise(r=>setTimeout(r,n))
+             window.all=[]; window.ctx=new AudioContext(); await ctx.resume()
+             window.gather=async pc=>{for(let j=0;j<70&&pc.iceGatheringState!=='complete';j++)await wait(50)}
+             window.publish=async i=>{
+              const {iceServers}=await rpc(i,'join')
+              const pc=new RTCPeerConnection({iceServers,iceTransportPolicy:i===1?'relay':'all'})
+              const osc=ctx.createOscillator(), dst=ctx.createMediaStreamDestination()
+              osc.frequency.value=200+i*15;osc.connect(dst);osc.start()
+              const tx=pc.addTransceiver(dst.stream.getAudioTracks()[0],{direction:'sendonly'})
+              all.push({pc,i,osc,dst})
+              await pc.setLocalDescription(await pc.createOffer());await gather(pc)
+              const r=await rpc(i,'publish',{mid:tx.mid,sdp:pc.localDescription.sdp})
+              await pc.setRemoteDescription(r.description)
+              for(let j=0;j<150&&pc.connectionState!=='connected';j++)await wait(100)
+              if(pc.connectionState!=='connected')throw Error('CHECK ICE '+i+' '+pc.connectionState)
+             }
+             await publish(1)
+             }""")
+             print('CHECK forced relay connected',flush=True)
+             await page.evaluate("async()=>Promise.all(Array.from({length:19},(_,i)=>publish(i+2)))")
+             print('CHECK 20 connected',flush=True)
+             await page.evaluate("""async()=>Promise.all(all.map(async({pc,i})=>{
+              const {sources,description}=await rpc(i,'subscribe')
+              if(new Set(sources.map(s=>s.id)).size!==19)throw Error('CHECK missing sources')
+              await pc.setRemoteDescription(description);await pc.setLocalDescription(await pc.createAnswer());await gather(pc)
+              await rpc(i,'answer',{sdp:pc.localDescription.sdp})
+             }))""")
+             async def counts():
+              return await page.evaluate("""async()=>Promise.all(all.map(async({pc})=>Object.fromEntries([...(await pc.getStats()).values()].filter(s=>s.type==='inbound-rtp'&&s.kind==='audio').map(s=>[s.id,s.packetsReceived]))))""")
+             await asyncio.sleep(8)
+             c=await counts()
+             await asyncio.sleep(10)
+             d=await counts()
+             growing=sum(v>before.get(k,0)>0 for before,after in zip(c,d) for k,v in after.items())
+             print('CHECK active paths',growing,flush=True)
+             assert growing==380 and all(len(x)==19 for x in d)
+            finally:
+             await b.close()
+             await asyncio.gather(*[rpc(i,'leave') for i in range(1,21)],return_exceptions=True)
+          asyncio.run(main())
