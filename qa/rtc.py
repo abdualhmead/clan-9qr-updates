@@ -24,7 +24,8 @@ stats="""async()=>{
  const values=await Promise.all(peers.map(async p=>{
    let count=0;const pc=p.pc;
    (await pc.getStats()).forEach(s=>{if(s.type==='inbound-rtp'&&s.kind==='audio')count+=s.packetsReceived||0});
-   return [+(pc.signalingState==='stable'&&!!pc.remoteDescription),+(pc.connectionState==='connected'),+(count>0),count];
+   const growing=count>(p.__lastPacketCount||0);p.__lastPacketCount=count;
+   return [+(pc.signalingState==='stable'&&!!pc.remoteDescription),+(pc.connectionState==='connected'),+(growing),count];
  }));
  return [...[0,1,2,3].map(i=>values.reduce((t,v)=>t+v[i],0)),sent,errors,issues]
 }"""
@@ -80,7 +81,7 @@ async def run():
    await asyncio.sleep(.34)
   async def sample():
    r=list(map(sum,zip(*(await asyncio.gather(*(p.evaluate(stats) for p in ps))))))
-   print('SDP,connected,inbound audio,packets,signals,internal errors,negotiation errors',r,flush=True)
+   print('SDP,connected,active inbound audio,packets,signals,internal errors,negotiation errors',r,flush=True)
    return r
   expected=n*(n-1)
   for i in range(int(os.getenv('ATTEMPTS','20'))):
