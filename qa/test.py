@@ -61,7 +61,7 @@ async def draw_all(ps):
 
 async def run():
  async with async_playwright() as pw:
-  async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage'])
+  async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--disable-backgrounding-occluded-windows'])
   browsers=await asyncio.gather(*(launch() for _ in range(4)))
   contexts=[await b.new_context(service_workers='block') for b in browsers]
   import websockets,json
@@ -74,17 +74,19 @@ async def run():
    finally:clients.discard(ws)
   server=await websockets.serve(relay,'127.0.0.1',0,compression=None)
   port=server.sockets[0].getsockname()[1]
+  origin='http://127.0.0.1:'+str(port)+'/'
+  print("local bus ready",flush=True)
   for context in contexts:
-   await context.route('**/*',lambda r:r.fulfill(status=200,content_type='text/html',body=body) if r.request.resource_type=='document' and r.request.url.startswith("http://localhost/") else r.abort())
+   await context.route('**/*',lambda r:r.fulfill(status=200,content_type='text/html',body=body) if r.request.resource_type=='document' and r.request.url.startswith(origin) else r.abort())
   errors=[]
   async def page(i):
    p=await contexts[i%4].new_page()
    p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") else None)
    p.on('pageerror',lambda e:errors.append(str(e)[:65]))
-   await p.goto('http://localhost/'+str(i))
-   await p.evaluate("""port=>new Promise(resolve=>{
+   await p.goto(origin+str(i))
+   await p.evaluate("""port=>new Promise((resolve,reject)=>{
     const sock=new WebSocket('ws://127.0.0.1:'+port),map=new Map();
-    sock.onopen=resolve;sock.onmessage=e=>{const [k,data]=JSON.parse(e.data);map.get(k)?.onmessage?.({data})};
+    sock.onopen=()=>resolve(true);sock.onerror=()=>reject(Error('loopback transport'));setTimeout(()=>reject(Error('bus timeout')),8000);sock.onmessage=e=>{const [k,data]=JSON.parse(e.data);map.get(k)?.onmessage?.({data})};
     window.BroadcastChannel=class{constructor(key){this.k=key;map.set(key,this)}postMessage(value){sock.send(JSON.stringify([this.k,value]))}close(){map.delete(this.k)}}
    })""",port)
    await p.add_script_tag(content=setup+';window.size='+str(n))
@@ -94,6 +96,7 @@ async def run():
    return p
   ps=[]
   for i in range(0,n,3):ps.extend(await asyncio.gather(*(page(j) for j in range(i,min(i+3,n)))))
+  print("pages ready",len(ps),flush=True)
   if os.getenv("AUDIO"):
    import time
    t=time.monotonic()
@@ -122,4 +125,4 @@ async def run():
   assert not errors,errors[:2]
   await asyncio.gather(*(b.close() for b in browsers));server.close()
   print('PASS concurrent planning',n)
-asyncio.run(run())
+asyncio.run(asyncio.wait_for(run(),200))
