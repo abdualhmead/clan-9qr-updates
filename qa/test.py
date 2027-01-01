@@ -70,7 +70,7 @@ async def draw_all(ps):
 async def run():
  async with async_playwright() as pw:
   async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--disable-backgrounding-occluded-windows'])
-  browsers=await asyncio.gather(*(launch() for _ in range(2)))
+  browsers=await asyncio.gather(*(launch() for _ in range(3 if n>15 else 2)))
   contexts=[await b.new_context(service_workers='block') for b in browsers]
   import websockets,json
   clients=set()

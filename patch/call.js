@@ -160,7 +160,7 @@ function scheduleIceRecovery(owner,p,delay=1200){
 window.addEventListener("online",()=>{if(call)for(const p of Object.values(call.peers)){p.reconnectAttempts=0;scheduleIceRecovery(call,p,750);}});
 function drop(id) {
   const p = call?.peers[id]; if (!p) return;
-  clearTimeout(p.offerTimer);clearTimeout(p.reconnectTimer);p.pc.onicecandidate=null;p.pc.oniceconnectionstatechange=null;p.pc.ontrack=null;p.pc.onconnectionstatechange=null;p.pc.oniceconnectionstatechange=null;p.pc.close();p.audio.pause();p.audio.srcObject=null; p.audio.remove(); delete call.peers[id]; call.modern.delete(id);schedulePeers(call);
+  clearTimeout(p.offerTimer);clearTimeout(p.repairTimer);clearTimeout(p.reconnectTimer);p.pc.onicecandidate=null;p.pc.oniceconnectionstatechange=null;p.pc.ontrack=null;p.pc.onconnectionstatechange=null;p.pc.oniceconnectionstatechange=null;p.pc.close();p.audio.pause();p.audio.srcObject=null; p.audio.remove(); delete call.peers[id]; call.modern.delete(id);schedulePeers(call);
 }
 async function onSignal(s) {
   if (!call || !me || closingSession || !s?.from || !names[s.from] || s.from === me.user_id || (s.to && s.to !== me.user_id) || (call.who&&s.from!==call.who)) return;
@@ -217,7 +217,7 @@ async function onSignal(s) {
     if (collision) await p.pc.setLocalDescription({ type: "rollback" });
     await p.pc.setRemoteDescription(s.sdp);
     clearTimeout(p.offerTimer);
-    p.negotiatedAt=performance.now();
+    clearTimeout(p.repairTimer);p.repairSdp=null;p.negotiatedAt=performance.now();
     for (const c of p.ice.splice(0)){
       if(c.usernameFragment&&!s.sdp.sdp.includes("a=ice-ufrag:"+c.usernameFragment))continue;
       try{await p.pc.addIceCandidate(c)}catch{reportAsync()}
@@ -259,7 +259,7 @@ async function beginCall(){
     const monitor=async()=>{
       if(call!==owner||owner.ended)return;
       try{await updateCallStats(owner)}catch(e){reportAsync(e)}
-      if(call===owner&&!owner.ended)owner.statsTimer=setTimeout(monitor,document.hidden?4500:1500);
+      if(call===owner&&!owner.ended)owner.statsTimer=setTimeout(monitor,document.hidden?4500:Object.keys(owner.peers).length>=12?2100:1500);
     };
     owner.statsTimer=setTimeout(monitor,1200+Math.random()*500);
     $("callbar").hidden=false;$("mute").textContent="كتم المايك";$("deafen").textContent="كتم الاستماع";$("deafen").setAttribute("aria-pressed","false");$("applyMic").hidden=false;updatePTT();info();
@@ -329,6 +329,39 @@ async function adaptAudio(p,loss,large){
     await sender.setParameters(options);p.limited=limit;p.bad=p.good=0;
   }catch{p.unsupported=true}finally{p.tuning=false}
 }
+// STUN keepalives can survive a broken media route. Use packet counters,
+// never audio volume, so a quiet microphone does not count as a lost call.
+async function observeMedia(owner,p,count){
+  const now=performance.now();
+  if(count!==p.rxCount){
+    p.rxCount=count;p.rxAt=now;p.stalls=0;
+    return;
+  }
+  if(now-p.rxAt<(p.polite?13000:9000)||now<(p.nextRepair||0)||p.stalls>=2||
+     now-(p.negotiatedAt||0)<8000||p.makingOffer||p.pc.signalingState!=="stable"||
+     p.pc.connectionState!=="connected"||!navigator.onLine||owner.channel?.state!=="joined"||
+     owner.receiving.has(p.id)||owner!==call||owner.peers[p.id]!==p||closingSession)return;
+  const receiving=p.pc.getTransceivers().some(t=>t.receiver.track.kind==='audio'&&
+    t.receiver.track.readyState==='live'&&['sendrecv','recvonly'].includes(t.currentDirection));
+  if(!receiving)return;
+  p.stalls++;p.nextRepair=now+30000;p.makingOffer=true;
+  try{
+    const desc=await p.pc.createOffer({iceRestart:true});
+    if(owner!==call||owner.peers[p.id]!==p||p.pc.signalingState!=="stable"||p.rxCount!==count)return;
+    await p.pc.setLocalDescription(desc);
+    if(owner===call&&owner.peers[p.id]===p){
+      await signal(p.id,{sdp:p.pc.localDescription},owner);
+      clearTimeout(p.repairTimer);
+      p.repairTimer=setTimeout(async()=>{
+        if(call===owner&&owner.peers[p.id]===p&&!p.makingOffer&&!owner.receiving.has(p.id)&&
+           p.pc.signalingState==="have-local-offer"&&p.pc.localDescription?.sdp===p.repairSdp){
+          try{await p.pc.setLocalDescription({type:"rollback"})}catch{}
+        }
+      },11000);
+      p.repairSdp=p.pc.localDescription?.sdp;
+    }
+  }finally{p.makingOffer=false}
+}
 async function updateCallStats(owner){
   if(call!==owner||owner.statsBusy||closingSession)return;
   owner.statsBusy=true;
@@ -341,12 +374,13 @@ async function updateCallStats(owner){
       if(call!==owner)return;
       if(p.pc.connectionState!=="connected"||typeof p.pc.getStats!=="function")continue;
       try{
-        const stats=await p.pc.getStats();let level=null,rtt=null,jitter=null,loss=null,outLoss=null;
+        const stats=await p.pc.getStats();let inbound=0,level=null,rtt=null,jitter=null,loss=null,outLoss=null;
         stats.forEach(r=>{
           if(r.type==="remote-inbound-rtp"&&(r.kind==="audio"||r.mediaType==="audio")&&Number.isFinite(r.fractionLost)&&r.fractionLost>=0&&r.fractionLost<=1&&p.lastReport!==r.timestamp){
             p.lastReport=r.timestamp;outLoss=r.fractionLost*100;
           }
           if(r.type==="inbound-rtp" &&(r.kind==="audio"||r.mediaType==="audio")){
+            inbound+=r.packetsReceived||0;
             if(Number.isFinite(r.audioLevel))level=r.audioLevel;
             if(Number.isFinite(r.jitter))jitter=r.jitter*1000;
             if(Number.isFinite(r.packetsLost)&&Number.isFinite(r.packetsReceived)){
@@ -357,6 +391,7 @@ async function updateCallStats(owner){
           if(r.type==="candidate-pair"&&r.state==="succeeded"&&(r.nominated||r.selected)&&Number.isFinite(r.currentRoundTripTime))rtt=r.currentRoundTripTime*1000;
         });
         if(call!==owner||owner.peers[p.id]!==p)continue;
+        observeMedia(owner,p,inbound).catch(reportAsync);
         adaptAudio(p,outLoss,peers.length>=6).catch(reportAsync);
         p.speaking=level!=null&&level>.025;p.stateLabel?.classList.toggle("speaking",p.speaking);
         p.stateLabel?.setAttribute("title",p.speaking?"يتحدث الآن":"");
