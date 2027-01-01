@@ -1,0 +1,25 @@
+name: Local group media verification
+on:
+  push:
+    branches: ['qa/voice-424']
+permissions:
+  contents: read
+jobs:
+  loopback:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare verified UI shell and isolated media test
+        run: |
+          node pages.mjs
+          cp qa/call.js qa/voice.js public/
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: playwright==1.56.0
+          google-chrome --version
+      - name: Three participants with synthetic microphones
+        run: PARTICIPANTS=3 .venv/bin/python qa/rtc.py
+      - name: Fifteen participants with 210 incoming media streams
+        run: PARTICIPANTS=15 .venv/bin/python qa/rtc.py
