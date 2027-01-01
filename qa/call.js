@@ -212,7 +212,13 @@ async function beginCall(){
     if(call!==owner||closingSession||attempt!==token){capture.close();return;}
     owner.capture=capture;owner.stream=capture.stream;owner.raw=capture.raw;
     voiceStatus((capture.graph?"المايك المستخدم: ":"المعالجة غير متاحة؛ وضع VAD مغلق. المايك: ")+(raw.getAudioTracks()[0]?.label||"جهاز ويندوز الافتراضي"));
-    owner.statsTimer=setInterval(()=>updateCallStats(owner).catch(reportAsync),1500);
+    // Spread diagnostics across clients. Keep the audio graph running at full rate.
+    const monitor=async()=>{
+      if(call!==owner||owner.ended)return;
+      try{await updateCallStats(owner)}catch(e){reportAsync(e)}
+      if(call===owner&&!owner.ended)owner.statsTimer=setTimeout(monitor,document.hidden?4500:1500);
+    };
+    owner.statsTimer=setTimeout(monitor,1200+Math.random()*500);
     $("callbar").hidden=false;$("mute").textContent="كتم المايك";$("deafen").textContent="كتم الاستماع";$("deafen").setAttribute("aria-pressed","false");$("applyMic").hidden=false;updatePTT();info();
     refreshAudioDevices(false).catch(reportAsync);
     owner.lease=acquireTopic(topic(who),{
@@ -333,7 +339,7 @@ function hangUp(){
   const owner=call;
   if(owner.channel)signal(null,{bye:true},owner).catch(()=>{});
   owner.ended=true;clearTimeout(owner.infoTimer);clearTimeout(owner.flushTimer);owner.outgoing.length=0;owner.receiving.clear();
-  clearInterval(owner.statsTimer);Object.keys(owner.peers).forEach(drop);
+  clearTimeout(owner.statsTimer);Object.keys(owner.peers).forEach(drop);
   owner.capture?.close();stopTracks(owner.raw);if(owner.stream!==owner.raw)stopTracks(owner.stream);
   call=null;pttDown=false;owner.lease?.release();
   window.clanDesktop?.setUpdateBusy?.(!!(joining||ringer));

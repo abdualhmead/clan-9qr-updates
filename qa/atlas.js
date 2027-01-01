@@ -293,10 +293,10 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
    if(!shown())return;
    const now=performance.now();lastActivity=now;
    if(busy){soon=true;return}
-   later(Math.max(0,lastRequest+72-now));
+   later(Math.max(0,lastRequest+(failures?Math.min(6000,450*2**failures):72)-now));
  }
  function signal(){
-   if(!shown()||!ctx.canDraw()||wakeTimer)return;
+   if(!shown()||!ctx.canDraw()||wakeTimer||failures)return;
    if(performance.now()-lastActivity<1500){
      if(!busy)later(Math.max(32,lastRequest+95-performance.now()));else soon=true;
      return;
@@ -341,6 +341,8 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
      if(closed||!valid())return;
      const fallback=!!reply.error;
      if(fallback&&navigator.onLine===false)throw Error();
+     if(!shown())return;
+     if(fallback && !['PGRST202','42883','PGRST204'].includes(reply.error?.code))throw Error();
      const data=fallback?await snapshot(seen):reply.data;
      if(closed||!valid())return;
      if(!Array.isArray(data?.updates)||!Array.isArray(data?.removed))throw Error();
@@ -356,7 +358,7 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
        if(data.removed.length||data.updates.some(r=>r.created_by!==ctx.uid))lastActivity=at;
        quietSince=at;
      }
-     failures=fallback?1:0;status(true);
+     failures=fallback?Math.min(4,failures+1):0;status(true);
      if(ctx.stats)ctx.stats.inkFrames++;
    }catch{if(!closed){failures++;status(false)}}
    finally{
@@ -472,9 +474,13 @@ function planning({ctx,view,root,map,$,hint}){
  function paint(cam){
    if(drag)drag.rect=null;
    const [x,y]=cam.screen({x:0,y:0}),scale=cam.sx/4096;
-   layer.setAttribute('viewBox',[-x/scale,-y/scale,cam.width/scale,cam.height/scale].join(' '));
+   const box=[-x/scale,-y/scale,cam.width/scale,cam.height/scale].join(' ');
+   if(layer.getAttribute('viewBox')!==box)layer.setAttribute('viewBox',box);
    for(const el of labels){
-     const p=el._points;el.setAttribute('transform','translate('+p[0]+' '+p[1]+') scale('+(1/scale)+')');
+     const p=el._points;
+     if(el._scale===scale && el._anchor===p)continue;
+     el._scale=scale;el._anchor=p;
+     el.setAttribute('transform','translate('+p[0]+' '+p[1]+') scale('+(1/scale)+')');
    }
  }
  let frame=0;
