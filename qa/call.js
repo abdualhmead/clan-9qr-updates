@@ -267,6 +267,26 @@ function renderCallPeers(){
     row.append(state,label,slider);return row;
   }));
 }
+// Only after persistent loss in a large call. Never change device settings.
+async function adaptAudio(p,loss,large){
+  if(p.tuning||p.unsupported||!Number.isFinite(loss))return;
+  p.bad=large&&loss>=8?(p.bad||0)+1:0;
+  p.good=!large||loss<=2?(p.good||0)+1:0;
+  const limit=!p.limited&&p.bad>=3,restore=p.limited&&p.good>=5;
+  if(!limit&&!restore)return;
+  const sender=p.pc.getSenders().find(s=>s.track?.kind==='audio');
+  if(!sender?.getParameters||!sender.setParameters)return;
+  p.tuning=true;
+  try{
+    const options=sender.getParameters(),e=options.encodings?.[0];
+    if(!e)return;
+    if(limit){
+      if(e.maxBitrate!=null&&e.maxBitrate<=32000)return;
+      p.previousRate=e.maxBitrate;e.maxBitrate=32000;
+    }else if(p.previousRate==null)delete e.maxBitrate;else e.maxBitrate=p.previousRate;
+    await sender.setParameters(options);p.limited=limit;p.bad=p.good=0;
+  }catch{p.unsupported=true}finally{p.tuning=false}
+}
 async function updateCallStats(owner){
   if(call!==owner||owner.statsBusy||closingSession)return;
   owner.statsBusy=true;
@@ -276,9 +296,12 @@ async function updateCallStats(owner){
       if(call!==owner)return;
       if(p.pc.connectionState!=="connected"||typeof p.pc.getStats!=="function")continue;
       try{
-        const stats=await p.pc.getStats();let level=null,rtt=null,jitter=null,loss=null;
+        const stats=await p.pc.getStats();let level=null,rtt=null,jitter=null,loss=null,outLoss=null;
         stats.forEach(r=>{
-          if(r.type==="inbound-rtp"&&(r.kind==="audio"||r.mediaType==="audio")){
+          if(r.type==="remote-inbound-rtp"&&(r.kind==="audio"||r.mediaType==="audio")&&Number.isFinite(r.fractionLost)&&r.fractionLost>=0&&r.fractionLost<=1&&p.lastReport!==r.timestamp){
+            p.lastReport=r.timestamp;outLoss=r.fractionLost*100;
+          }
+          if(r.type==="inbound-rtp" &&(r.kind==="audio"||r.mediaType==="audio")){
             if(Number.isFinite(r.audioLevel))level=r.audioLevel;
             if(Number.isFinite(r.jitter))jitter=r.jitter*1000;
             if(Number.isFinite(r.packetsLost)&&Number.isFinite(r.packetsReceived)){
@@ -289,6 +312,7 @@ async function updateCallStats(owner){
           if(r.type==="candidate-pair"&&r.state==="succeeded"&&(r.nominated||r.selected)&&Number.isFinite(r.currentRoundTripTime))rtt=r.currentRoundTripTime*1000;
         });
         if(call!==owner||owner.peers[p.id]!==p)continue;
+        adaptAudio(p,outLoss,Object.keys(owner.peers).length>=6).catch(reportAsync);
         p.speaking=level!=null&&level>.025;p.stateLabel?.classList.toggle("speaking",p.speaking);
         p.stateLabel?.setAttribute("title",p.speaking?"يتحدث الآن":"");
         if(rtt!=null||loss!=null||jitter!=null)measurements.push({rtt,loss,jitter});

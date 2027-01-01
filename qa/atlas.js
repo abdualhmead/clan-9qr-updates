@@ -551,6 +551,16 @@ function planning({ctx,view,root,map,$,hint}){
    finally{fetching=false;events=[];if(dirty){dirty=false;refreshSoon()}}
  }
  function refreshSoon(){clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,180)}
+ async function writeLine(p,fields){
+   const {id,points}=fields;
+   if(!p.sent)return db.from(table).insert(fields).select('id,created_at').single();
+   if(!p.compat){
+     const result=await db.rpc('clan_extend_line',{stroke:id,expected:p.sent,delta:points.slice(p.sent)}).single();
+     if(!['PGRST202','42883'].includes(result.error?.code))return result;
+     p.compat=true;
+   }
+   return db.from(table).update({points}).eq('id',id).eq('created_by',uid).select('id,created_at').single();
+ }
  async function flush(p){
    clearTimeout(p.timer);p.timer=0;
    if(p.busy||p.failed)return;
@@ -561,8 +571,7 @@ function planning({ctx,view,root,map,$,hint}){
    const row=p.row,points=row.points.slice(),{id,color,label,thickness}=row;
    p.busy=true;p.last=Date.now();
    try{
-     const q=p.sent?db.from(table).update({points}).eq('id',id).eq('created_by',uid):db.from(table).insert({id,color,label,points,thickness});
-     const {data,error}=await q.select('id,created_at').single();
+     const {data,error}=await writeLine(p,{id,color,label,points,thickness});
      if(p.failed)return;
      if(error||!data)throw Error();
      if(!p.sent)group?.signal();
@@ -724,7 +733,8 @@ window.ClanAtlas=function mount(host,ctx,model){
     if(!matches.includes(activeSite)){activeSite=null;$('info').hidden=true;hint('اختر مبنى لعرض موقعه وأدواته')}
     buttons=matches.map(site=>{
       const node=document.createElement('button'),row=document.createElement('button'),img=new Image();
-      img.src=model.icons[site.icon];img.alt='';img.draggable=false;
+      img.src=model.icons[site.icon];img.fetchPriority=(x* s/n+left>=cam.width||(x+1)*s/n+left<=0||y*s/n+top>=cam.height||(y+1)*s/n+top<=0)?'low':'auto';
+    img.alt='';img.draggable=false;
       node.className='site '+site.group;node.dataset.id=site.id;
       // A small line glyph keeps the wide in-game banners legible at map scale.
       const glyphs={
@@ -789,12 +799,14 @@ window.ClanAtlas=function mount(host,ctx,model){
   const [left,top]=cam.screen({x:0,y:0}),s=cam.sx;
   const z=Math.min(4,Math.max(0,Math.ceil(Math.log2(s*Math.min(devicePixelRatio,2)/256)))),n=2**z;
   const wanted=new Set(),stride=100/n;
-  const range=(offset,width)=>[Math.max(0,Math.floor(-offset*n/s)-1),Math.min(n-1,Math.floor((width-offset)*n/s)+1)];
+  const edge=devicePixelRatio>1&&navigator.deviceMemory<=4?0:1;
+  const range=(offset,width)=>[Math.max(0,Math.floor(-offset*n/s)-edge),Math.min(n-1,Math.floor((width-offset)*n/s)+edge)];
   const [x0,x1]=range(left,cam.width),[y0,y1]=range(top,cam.height);
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
     const id=z+'/'+x+'/'+y;wanted.add(id);
     if(visible.has(id))continue;
     const img=spare.get(id)||new Image();spare.delete(id);
+    img.fetchPriority=(x* s/n+left>=cam.width||(x+1)*s/n+left<=0||y*s/n+top>=cam.height||(y+1)*s/n+top<=0)?'low':'auto';
     img.alt='';img.draggable=false;img.decoding='async';
     Object.assign(img.style,{left:x*stride+'%',top:y*stride+'%',width:stride+'%',height:stride+'%'});
     if(!img.dataset.tile){img.src=tiles[id];img.dataset.tile=id}
@@ -802,7 +814,7 @@ window.ClanAtlas=function mount(host,ctx,model){
   }
   for(const [id,img] of visible)if(!wanted.has(id)){
     img.remove();visible.delete(id);spare.set(id,img);
-    if(spare.size>16)spare.delete(spare.keys().next().value);
+    if(spare.size>(navigator.deviceMemory<=4?6:16))spare.delete(spare.keys().next().value);
   }
   if(lastZoom!==s){
     lastZoom=s;

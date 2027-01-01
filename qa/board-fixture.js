@@ -8,13 +8,18 @@
  bus.onmessage=({data:r})=>table.set(r.id,r);
  db.realtime.isConnected=()=>true;
  let rev=0;
- db.rpc=async(key,{seen})=>{
+ const frame=async(key,{seen})=>{
    if(key!=='clan_ink_frame')throw Error('rpc');
    await wait(35);
    const updates=[...table.values()].filter(r=>seen[r.id]!==r.rev);
    await wait(35);
    return {data:{updates,removed:[]}};
  };
+ db.rpc=(key,args)=>key!=='clan_extend_line'?frame(key,args):{async single(){
+   const r=table.get(args.stroke);
+   if(!r||r.created_by!==uid||r.points.length!==args.expected)throw Error('conflict');
+   return db.from().update({points:r.points.concat(args.delta)}).eq('id',r.id).single()
+ }};
  db.from=()=>{
    let id,content;
    return {
