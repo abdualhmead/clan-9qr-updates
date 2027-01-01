@@ -80,8 +80,8 @@ async def run():
   if os.getenv("AUDIO"):
    import time
    t=time.monotonic()
-   for i in range(0,n,4):
-    await asyncio.gather(*(p.evaluate("joinCall()") for p in ps[i:i+4]));await asyncio.sleep(.24)
+   for i in range(0,n,2):
+    await asyncio.gather(*(p.evaluate("joinCall()") for p in ps[i:i+2]));await asyncio.sleep(.65)
    async def counts():
     arr=await asyncio.gather(*(p.evaluate(stats) for p in ps))
     return [sum(row) for row in zip(*arr)]

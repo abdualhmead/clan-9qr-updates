@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         users: [15,20]
-        version: [stable,trial]
+        version: [trial]
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:

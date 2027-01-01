@@ -44,8 +44,24 @@ function flushSignals(owner){
   }
   submit();
 }
+// Request mono Opus with longer packets in large clan calls only.
+// Send this preference to the other end without mutating localDescription.
+function speechDescription(desc){
+ const sdp=desc.sdp;
+ const opus=sdp.match(/^a=rtpmap:(\d+) opus\/48000/im);
+ if(!opus || !/^a=ptime:20\r?$/m.test(sdp))return desc;
+ const prefix='a=fmtp:'+opus[1]+' ';
+ const lines=sdp.split('\r\n').map(line=>{
+   if(line==='a=ptime:20')return 'a=ptime:40';
+   if(!line.startsWith(prefix))return line;
+   const parts=line.slice(prefix.length).split(';').filter(x=>!/^\s*(maxaveragebitrate|usedtx|stereo)=/.test(x));
+   return prefix+[...parts,'maxaveragebitrate=28000','usedtx=1','stereo=0'].join(';');
+ });
+ return {type:desc.type,sdp:lines.join('\r\n')};
+}
 async function signal(to,data,owner=call){
   if(!owner||call!==owner||!me||!owner.channel)return;
+  if(data.sdp&&!owner.who&&Object.keys(owner.peers).length>=7)data={...data,sdp:speechDescription(data.sdp)};
   if(!owner.who && to && owner.modern.has(to) && owner.peers[to] && (data.sdp||data.candidate)){
     const frame={to,...data},size=JSON.stringify(frame).length;
     owner.outgoing.push({to,frame,size,peer:owner.peers[to]});
@@ -113,7 +129,9 @@ function scheduleIceRecovery(owner,p,delay=1200){
   clearTimeout(p.reconnectTimer);
   // Each pair has a deterministic first responder. Its partner waits for
   // recovery before trying a second restart. Never race a pending description.
-  const stagger=(p.polite?3600:0)+Math.random()*420;
+  const large=!owner.who&&Object.keys(owner.peers).length>=10;
+  const stagger=(p.polite?3600:0)+Math.random()*(large?1900:420);
+  if(large&&p.pc.connectionState==="disconnected")delay=Math.max(4000,delay);
   p.reconnectTimer=setTimeout(async()=>{
     if(call!==owner||owner.peers[p.id]!==p||closingSession||p.pc.connectionState==="connected")return;
     if(owner.receiving.has(p.id)||performance.now()-(p.negotiatedAt??-Infinity)<6000){
@@ -161,7 +179,7 @@ async function onSignal(s) {
       if(!p.pc.remoteDescription)p.offerTimer=setTimeout(()=>{
         if(call===owner && owner.peers[s.from]===p&&!p.pc.remoteDescription&&!p.makingOffer)
           receiveSignal(owner,{...s,deferred:true});
-      },850+Math.random()*260);
+      },1400+Math.random()*550);
       return;
     }
     if(!owner.who&&s.v===2&&!owner.peers[s.from]){
