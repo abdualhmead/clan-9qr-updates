@@ -10,6 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         users: [15,20]
+        version: [stable,trial]
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -20,7 +21,7 @@ jobs:
         run: |
           node pages.mjs
           pip install playwright==1.55.0
-          if test -d patch; then cp patch/* public/; fi
+          if test "${{ matrix.version }}" = trial && test -d patch; then cp patch/* public/; fi
       - name: Draw with virtual microphones
         env:
           PARTICIPANTS: ${{ matrix.users }}

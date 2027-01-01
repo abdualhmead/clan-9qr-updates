@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id),el=(tag,s,c)=>{const e=document.createEl
 let me={user_id:'u'+location.pathname.slice(1)},peer=null,ringer=null,closingSession=false;
 let names=Object.fromEntries(Array.from({length:30},(_,i)=>['u'+i,'test'+i]));
 let sent=0,errors=0,issues=0;
-const reportAsync=e=>{errors++;console.log('diagnostic',e?.name||'event')},say=msg=>{if(msg.startsWith('تعذّر إعداد الاتصال'))issues++};
+const reportAsync=e=>{errors++;console.log('diagnostic',e?.name||'event')},say=msg=>{if(msg.startsWith('تعذّر إعداد الاتصال'))issues++;if(!call)console.log('diagnostic',msg)};
 const room={send:async()=>'ok'},notify=async()=>{};
 const db={realtime:{setAuth:async()=>{}},channel(key){
  const bus=new BroadcastChannel(key),callbacks={};
@@ -73,14 +73,15 @@ async def run():
    await p.add_script_tag(content=setup+';window.size='+str(n))
    for filename in ['runtime','topics','voice','call']:
     await p.add_script_tag(path=str(base/(filename+'.js')))
-   await p.evaluate("()=>{ICE.iceServers=[];voicePrefs.mode='open'}")
+   await p.evaluate("()=>{ICE.iceServers=[];voicePrefs.mode='open';navigator.mediaDevices.getUserMedia=async()=>{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain(),m=a.createMediaStreamDestination();o.connect(g);g.gain.value=0.04;g.connect(m);o.start();await a.resume();window.testSource=a;return m.stream}}")
    return p
   ps=[]
   for i in range(0,n,3):ps.extend(await asyncio.gather(*(page(j) for j in range(i,min(i+3,n)))))
   if os.getenv("AUDIO"):
    import time
    t=time.monotonic()
-   await asyncio.gather(*(p.evaluate("joinCall()") for p in ps))
+   for i in range(0,n,4):
+    await asyncio.gather(*(p.evaluate("joinCall()") for p in ps[i:i+4]));await asyncio.sleep(.24)
    async def counts():
     arr=await asyncio.gather(*(p.evaluate(stats) for p in ps))
     return [sum(row) for row in zip(*arr)]
@@ -89,12 +90,15 @@ async def run():
     await asyncio.sleep(1)
     a=await counts()
     if j%4==0:print("audio",round(time.monotonic()-t,2),a,flush=True)
-    if a[2]==target:break
+    if a[1]==a[2]==target:break
    print("start",round(time.monotonic()-t,2),a,flush=True)
   print('Testing',n,'participants',flush=True)
   await draw_all(ps)
   if os.getenv("AUDIO"):
-   b=await counts()
+   for j in range(12):
+    b=await counts()
+    if b[1]==b[2]==target:break
+    print("settling",b,flush=True);await asyncio.sleep(1)
    print("end",b,flush=True)
    assert b[1]==b[2]==target and not b[5] and not b[6]
    await asyncio.gather(*(p.evaluate("hangUp()") for p in ps))
