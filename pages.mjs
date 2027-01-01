@@ -49,7 +49,12 @@ if(mode==='build'){
   return Buffer.from(await r.arrayBuffer());
  }
  if(mode==='feed'){
-  assert((await get('manifest.json')).equals(fs.readFileSync('manifest.json')));
+  const target=fs.readFileSync('manifest.json');
+  for(let attempt=0;attempt<10;attempt++){
+    if((await get('manifest.json')).equals(target))break;
+    assert(attempt<9,'Channel manifest mismatch after retries');
+    await new Promise(resolve=>setTimeout(resolve,15000));
+  }
   assert.equal(hash(await get(m.package)),m.sha256);
  }else{
   for(const [n,b] of web)if(n!=='_headers')assert((await get(n==='index.html'?'':n)).equals(b),n);
