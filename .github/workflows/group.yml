@@ -1,0 +1,29 @@
+name: Verify group voice and planning
+on:
+  push:
+    branches: ['qa/live-44']
+permissions:
+  contents: read
+jobs:
+  group:
+    strategy:
+      fail-fast: false
+      matrix:
+        users: [15,20]
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare browser and verified client
+        run: |
+          node pages.mjs
+          pip install playwright==1.55.0
+          if test -d patch; then cp patch/* public/; fi
+      - name: Draw with virtual microphones
+        env:
+          PARTICIPANTS: ${{ matrix.users }}
+          CHROME: /usr/bin/google-chrome
+          AUDIO: '1'
+        run: python qa/test.py
