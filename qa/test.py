@@ -51,7 +51,7 @@ async def draw_all(ps):
   for s in samples:
    assert len(s['strokes'])==len(ps)*(test+1)
    for author,id,points,shown in s['strokes']:
-    assert points==shown and len(points.split())>=90
+    assert points==shown and len(points.split())>=90,(author,s['uid'],len(points.split()),len((shown or '').split()))
     if author!=s['uid'] and s['first'][id]>=starts[author]:
      times.append(s['first'][id]-starts[author])
   assert len(times)==len(ps)*(len(ps)-1),len(times)
@@ -62,7 +62,7 @@ async def draw_all(ps):
 async def run():
  async with async_playwright() as pw:
   async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--disable-backgrounding-occluded-windows'])
-  browsers=await asyncio.gather(*(launch() for _ in range(4)))
+  browsers=await asyncio.gather(*(launch() for _ in range(2)))
   contexts=[await b.new_context(service_workers='block') for b in browsers]
   import websockets,json
   clients=set()
@@ -82,17 +82,26 @@ async def run():
   server=await websockets.serve(relay,'127.0.0.1',0,compression=None,process_request=serve_test)
   port=server.sockets[0].getsockname()[1]
   origin='http://127.0.0.1:'+str(port)+'/'
+  # One relay per browser, native origin-wide BroadcastChannels within it.
+  for context in contexts:
+   bridge=await context.new_page()
+   await bridge.goto(origin+'999')
+   await bridge.evaluate("""port=>new Promise((resolve,reject)=>{
+    const sock=new WebSocket('ws://127.0.0.1:'+port);
+    sock.onopen=()=>resolve(true);sock.onerror=()=>reject(Error('loopback transport'));setTimeout(()=>reject(Error('bus timeout')),8000);
+    const channels=new Map();
+    for(const k of ['synthetic-frame','call:clan','ink:group:v1']){
+      const c=new BroadcastChannel(k);
+      channels.set(k,c);c.onmessage=e=>sock.send(JSON.stringify([k,e.data]));
+    }
+    sock.onmessage=e=>{const [k,data]=JSON.parse(e.data);channels.get(k).postMessage(data)};
+   })""",port)
   errors=[]
   async def page(i):
-   p=await contexts[i%4].new_page()
+   p=await contexts[i%2].new_page()
    p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") or e.type=="error" else None)
    p.on('pageerror',lambda e:errors.append(str(e)[:65]))
    await p.goto(origin+str(i))
-   await p.evaluate("""port=>new Promise((resolve,reject)=>{
-    const sock=new WebSocket('ws://127.0.0.1:'+port),map=new Map();
-    sock.onopen=()=>resolve(true);sock.onerror=()=>reject(Error('loopback transport'));setTimeout(()=>reject(Error('bus timeout')),8000);sock.onmessage=e=>{const [k,data]=JSON.parse(e.data);map.get(k)?.onmessage?.({data})};
-    window.BroadcastChannel=class{constructor(key){this.k=key;map.set(key,this)}postMessage(value){sock.send(JSON.stringify([this.k,value]))}close(){map.delete(this.k)}}
-   })""",port)
    await p.add_script_tag(content=setup+';window.size='+str(n))
    for filename in ['runtime','topics','voice','call']:
     await p.add_script_tag(path=str(base/(filename+'.js')))
