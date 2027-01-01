@@ -46,20 +46,21 @@ function flushSignals(owner){
 }
 async function signal(to,data,owner=call){
   if(!owner||call!==owner||!me||!owner.channel)return;
-  if(!owner.who && to && owner.modern.has(to) && owner.peers[to] && (data.sdp||data.candidate)){
+  if(!owner.who && to && !data.sdp && owner.modern.has(to) && owner.peers[to] && (data.sdp||data.candidate)){
     const frame={to,...data},size=JSON.stringify(frame).length;
     owner.outgoing.push({to,frame,size,peer:owner.peers[to]});
     if(owner.outgoing.length>=48)flushSignals(owner);
-    else if(!owner.flushTimer)owner.flushTimer=setTimeout(()=>flushSignals(owner),30);
+    else if(!owner.flushTimer)owner.flushTimer=setTimeout(()=>flushSignals(owner),45);
     return;
   }
-  return transmit(owner,to,data.join&&!owner.who?{...data,v:2}:data);
+  return transmit(owner,to,!owner.who&&(data.join||data.sdp)?{...data,v:2}:data);
 }
 function receiveSignal(owner,s){
   if(call!==owner||!me||closingSession||!s||typeof s.from!=="string"||
      !Object.hasOwn(names,s.from)||s.from===me.user_id||(s.to&&s.to!==me.user_id)||
      (owner.who&&s.from!==owner.who))return;
   const id=s.from;
+  if(s.v===2&&s.sdp&&!owner.who)owner.modern.add(id);
   if(s.join){
     if(s.v===2&&!owner.who)owner.modern.add(id);else owner.modern.delete(id);
   }
@@ -152,7 +153,7 @@ async function onSignal(s) {
       const ids=Object.keys(names).sort();
       if(ids.length>=7){
         const slot=(ids.indexOf(me.user_id)-ids.indexOf(s.from)+ids.length)%ids.length;
-        await new Promise(done=>setTimeout(done,Math.min(slot,15)*14));
+        await new Promise(done=>setTimeout(done,Math.min(slot,15)*28));
         if(call!==owner||owner.ended||!names[s.from])return;
       }
     }
