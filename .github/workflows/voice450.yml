@@ -27,8 +27,9 @@ jobs:
              r=await api.post('https://bnhhacsgtwujtwqdosgj.supabase.co/functions/v1/clan-audio-probe',headers={'Authorization':'Bearer '+token},data=dict(n=ids[i],id=i,action=a,payload=payload))
              if not r.ok: raise RuntimeError('CHECK HTTP '+str(r.status)+' '+a)
              data=await r.json()
-             if data.get('mode')=='mesh': raise RuntimeError('CHECK fallback '+a+' '+str(i))
+             if data.get('mode')=='mesh': print('CHECK failed',i,a,flush=True); raise RuntimeError('CHECK fallback '+a+' '+str(i))
              return data
+            page.on("console",lambda msg: print(msg.text[:90]) if msg.text.startswith('CHECK') else None)
             await page.expose_function('rpc',rpc)
             try:
              await page.evaluate("""async()=>{
@@ -113,7 +114,7 @@ jobs:
               await refresh()
               if(closed)return fallback
               return {mode:'sfu',pc,close,refresh,revert,replaceTrack:next=>tx.sender.replaceTrack(next),stats:()=>pc.getStats()}
-            } catch { return revert() }
+            } catch(e) { console.log('CHECK client '+e.name);return revert() }
           }
           
              window.publish=async i=>{
