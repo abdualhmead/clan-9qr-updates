@@ -34,31 +34,102 @@ jobs:
              await page.evaluate("""async()=>{
              const wait=n=>new Promise(r=>setTimeout(r,n))
              window.all=[]; window.ctx=new AudioContext(); await ctx.resume()
-             window.gather=async pc=>{for(let j=0;j<70&&pc.iceGatheringState!=='complete';j++)await wait(50)}
+             // Group audio adapter. The owner retains the microphone for mesh fallback.
+          async function startVoice({direct,track,rpc,onAudio,mesh,forceRelay=false,signal,Peer=RTCPeerConnection}) {
+            if(direct)return mesh()
+            let pc, closed=false, timer, fallback, joined=false, inflight, leaving=false
+            const sources=new Map()
+            function leave(){
+              if(closed&&joined&&!inflight&&!leaving){leaving=true;void rpc("leave").catch(()=>{})}
+            }
+            const close=()=>{
+              if(closed)return
+              closed=true
+              clearTimeout(timer)
+              pc?.close()
+              leave()
+            }
+            signal?.addEventListener('abort',close,{once:true})
+            async function gather(){
+              const end=Date.now()+3500
+              while(!closed && pc.iceGatheringState && pc.iceGatheringState!=='complete' && Date.now()<end)
+                await new Promise(r=>setTimeout(r,40))
+              if(closed)throw Error('cancelled')
+            }
+            const revert=()=>{
+              if(!closed){close();fallback=Promise.resolve().then(mesh)}
+              return fallback
+            }
+            const send=async(action,body)=>{
+              inflight=true
+              let r
+              try {
+                r=await rpc(action,body)
+                if(action==='join'&&r.mode==='sfu')joined=true
+              } finally {inflight=false;leave()}
+              if(closed||r.mode==='mesh')throw Error('unavailable')
+              return r
+            }
+            try {
+              if(signal?.aborted)return
+              const result=await send('join')
+              pc=new Peer({iceServers:result.iceServers,iceTransportPolicy:forceRelay?'relay':'all'})
+              pc.onconnectionstatechange=()=>{
+                clearTimeout(timer)
+                if(pc.connectionState==='failed')void revert()
+                if(pc.connectionState==='disconnected')timer=setTimeout(revert,6000)
+              }
+              pc.ontrack=({transceiver,track})=>{
+                const id=sources.get(transceiver.mid)
+                if(!closed&&id&&track.kind==='audio')onAudio(id,track)
+              }
+              const tx=pc.addTransceiver(track,{direction:'sendonly'})
+              await pc.setLocalDescription(await pc.createOffer())
+              await gather()
+              const pub=await send('publish',{sdp:pc.localDescription.sdp,mid:tx.mid})
+              await pc.setRemoteDescription(pub.description)
+              const until=Date.now()+12000
+              while(pc.connectionState!=='connected'){
+                if(closed||Date.now()>until)throw Error('connection deadline')
+                await new Promise(r=>setTimeout(r,50))
+              }
+              let queue=Promise.resolve(),scheduled=false
+              function refresh(){
+                if(scheduled)return queue
+                scheduled=true
+                queue=queue.then(async()=>{
+                  scheduled=false
+                  if(closed)return
+                  const next=await send('subscribe')
+                  if(!next.sources.length)return
+                  for(const {id,mid} of next.sources)sources.set(mid,id)
+                  await pc.setRemoteDescription(next.description)
+                  await pc.setLocalDescription(await pc.createAnswer())
+                  await gather()
+                  await send('answer',{sdp:pc.localDescription.sdp})
+                }).catch(revert)
+                return queue
+              }
+              await refresh()
+              if(closed)return fallback
+              return {mode:'sfu',pc,close,refresh,revert,replaceTrack:next=>tx.sender.replaceTrack(next),stats:()=>pc.getStats()}
+            } catch { return revert() }
+          }
+          
              window.publish=async i=>{
-              const {iceServers}=await rpc(i,'join')
-              const pc=new RTCPeerConnection({iceServers,iceTransportPolicy:i===1?'relay':'all'})
               const osc=ctx.createOscillator(), dst=ctx.createMediaStreamDestination()
               osc.frequency.value=200+i*15;osc.connect(dst);osc.start()
-              const tx=pc.addTransceiver(dst.stream.getAudioTracks()[0],{direction:'sendonly'})
-              all.push({pc,i,osc,dst})
-              await pc.setLocalDescription(await pc.createOffer());await gather(pc)
-              const r=await rpc(i,'publish',{mid:tx.mid,sdp:pc.localDescription.sdp})
-              await pc.setRemoteDescription(r.description)
-              for(let j=0;j<150&&pc.connectionState!=='connected';j++)await wait(100)
-              if(pc.connectionState!=='connected')throw Error('CHECK ICE '+i+' '+pc.connectionState)
+              const audio=new Set()
+              const relay=await startVoice({track:dst.stream.getAudioTracks()[0],rpc:(a,b)=>rpc(i,a,b||{}),forceRelay:i===1,onAudio:(id,t)=>audio.add(id),mesh:()=>null})
+              if(!relay)throw Error('CHECK fallback '+i)
+              all.push({...relay,i,osc,dst,audio})
              }
              await publish(1)
              }""")
              print('CHECK forced relay connected',flush=True)
              await page.evaluate("async()=>Promise.all(Array.from({length:19},(_,i)=>publish(i+2)))")
              print('CHECK 20 connected',flush=True)
-             await page.evaluate("""async()=>Promise.all(all.map(async({pc,i})=>{
-              const {sources,description}=await rpc(i,'subscribe')
-              if(new Set(sources.map(s=>s.id)).size!==19)throw Error('CHECK missing sources')
-              await pc.setRemoteDescription(description);await pc.setLocalDescription(await pc.createAnswer());await gather(pc)
-              await rpc(i,'answer',{sdp:pc.localDescription.sdp})
-             }))""")
+             await page.evaluate("""async()=>{await Promise.all(all.map(x=>x.refresh()));if(all.some(x=>x.audio.size!==19))throw Error('CHECK missing tracks')}""")
              async def counts():
               return await page.evaluate("""async()=>Promise.all(all.map(async({pc})=>Object.fromEntries([...(await pc.getStats()).values()].filter(s=>s.type==='inbound-rtp'&&s.kind==='audio').map(s=>[s.id,s.packetsReceived]))))""")
              await asyncio.sleep(8)
