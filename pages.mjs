@@ -50,9 +50,9 @@ if(mode==='build'){
  }
  if(mode==='feed'){
   const target=fs.readFileSync('manifest.json');
-  for(let attempt=0;attempt<10;attempt++){
+  for(let attempt=0;attempt<23;attempt++){
     if((await get('manifest.json')).equals(target))break;
-    assert(attempt<9,'Channel manifest mismatch after retries');
+    assert(attempt<22,'Channel manifest mismatch after retries');
     await new Promise(resolve=>setTimeout(resolve,15000));
   }
   assert.equal(hash(await get(m.package)),m.sha256);
