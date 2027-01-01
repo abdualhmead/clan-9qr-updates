@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         users: [15,20]
-        version: [trial,baseline]
+        version: [trial]
         include:
           - users: 20
             version: media

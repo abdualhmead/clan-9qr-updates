@@ -300,7 +300,7 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
    if(!shown()||!ctx.canDraw()||wakeTimer||failures)return;
    writingUntil=performance.now()+1200;
    if(performance.now()-lastActivity<1500){
-     if(!busy)later(Math.max(32,lastRequest+95-performance.now()));else soon=true;
+     if(!busy)later(Math.max(10,lastRequest+74-performance.now()));else soon=true;
      return;
    }
    // Stagger wake-ups so simultaneous first strokes collapse into a single hint.
@@ -309,7 +309,7 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
    const authors=ctx.roster().filter(m=>m.draw).map(m=>m.id).sort();
    const offset=ctx.isLeader()?0:Math.min(380,55+Math.max(0,authors.indexOf(ctx.uid))*23);
    // An active drawer can pull a fresh frame directly instead of waiting for its own broadcast.
-   if(!busy)later(Math.max(46,lastRequest+72-performance.now()));else soon=true;
+   if(!busy)later(Math.max(14,lastRequest+72-performance.now()));else soon=true;
    wakeTimer=setTimeout(()=>{
      wakeTimer=0;
      if(!shown()||!ctx.canDraw()||performance.now()-lastActivity<1300)return;
