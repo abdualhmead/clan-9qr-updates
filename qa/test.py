@@ -91,6 +91,7 @@ async def run():
     if j%4==0:print("audio",round(time.monotonic()-t,2),a,flush=True)
     if a[2]==target:break
    print("start",round(time.monotonic()-t,2),a,flush=True)
+  print('Testing',n,'participants',flush=True)
   await draw_all(ps)
   if os.getenv("AUDIO"):
    b=await counts()
