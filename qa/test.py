@@ -62,7 +62,7 @@ async def draw_all(ps):
 async def run():
  async with async_playwright() as pw:
   async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--disable-backgrounding-occluded-windows'])
-  browsers=await asyncio.gather(*(launch() for _ in range(2)))
+  browsers=await asyncio.gather(*(launch() for _ in range(3 if n>15 else 2)))
   contexts=[await b.new_context(service_workers='block') for b in browsers]
   import websockets,json
   clients=set()
@@ -98,7 +98,7 @@ async def run():
    })""",port)
   errors=[]
   async def page(i):
-   p=await contexts[i%2].new_page()
+   p=await contexts[i%len(contexts)].new_page()
    p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") or e.type=="error" else None)
    p.on('pageerror',lambda e:errors.append(str(e)[:65]))
    await p.goto(origin+str(i))

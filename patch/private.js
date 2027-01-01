@@ -131,11 +131,25 @@ const PrivateChat=(()=>{
    return [await shared(await keys.get(own),pk,ctx,x.salt),ctx];
  }
  function problem(msg){return Object.assign(new Error(msg),{privateReason:msg})}
+ // Pin the first recipient key on this device. Never silently follow a
+ // directory change. Compare the new fingerprint out of band on rotation.
+ async function checkPeer(uid,to,key){
+   const address='clan.dm.trust.'+await hash(bind('contact',uid,to));
+   const print=(await hash(key)).slice(0,24);
+   const prev=localStorage.getItem(address);
+   if(prev&&prev!==print){
+     const ok=await ask('تغيّرت بصمة '+(names[to]||'الطرف الآخر')+'. قارنها معه خارج التطبيق قبل التأكيد. البصمة الجديدة ⁦'+print+'⁩');
+     if(!ok)throw problem('أُوقف الإرسال لحين مطابقة البصمة الجديدة.');
+   }
+   valid(uid);
+   if(!prev||prev!==print)localStorage.setItem(address,print);
+ }
  async function seal(body,to,urgent,file=null,old=null,messageId=null){
    const uid=user;await ready;valid(uid);await refresh();
    if(!session)throw problem('وثّق جهازك أولًا من الإعدادات ← الحساب ← الأجهزة الموثوقة');
    const peer=await request('peer',{peer:to});
    if(!peer?.publicKey)throw problem('الطرف الآخر ما فعّل التشفير بعد. أعد المحاولة بعد تفعيله.');
+   await checkPeer(uid,to,peer.publicKey);
    const x={a:state.publicKey,b:peer.publicKey,nonce:old?.sealed_dm?.nonce||messageId||crypto.randomUUID(),salt:b64(rand(32)),file:old?.sealed_dm?.file||null};
    let attachment=old?._file||null,encrypted;
    if(file){

@@ -1,7 +1,9 @@
 async()=>{
  const html=document.documentElement,books={},files={},requests=[],verify=(v,what)=>{if(!v)throw Error(what)};
  const check=r=>r, wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const pins=new Map();let accepted=true,asked=0;
  const one=async(user,forget=false)=>{
+    const names={},ask=async()=>{asked++;return accepted},localStorage={getItem:k=>pins.get(k),setItem:(k,v)=>pins.set(k,v)};
     const me={user_id:user},closingSession=false,say=()=>{},page="chat",peer=null,conversations=new Map(),loadChat=async()=>{},$=()=>({}),reportAsync=()=>{},location={reload(){}};
     const db={rpc:async(name,{op,arg})=>{
        requests.push(structuredClone(arg));let b=books[user],d=arg.device;
@@ -43,7 +45,12 @@ async()=>{
  await restored.recover(code);
  verify((await restored.open(msg)).body===original,'recovery');
  await master.refresh();
+ await friend.seal('before','alice',false);
  const next=crypto.getRandomValues(new Uint8Array(32));await master.rotate(d.id,next);
+ accepted=false;
+ await friend.seal('blocked','alice',false).then(()=>{throw Error('changed peer accepted')},()=>{});
+ verify(asked===1,'changed peer was not flagged');
+ accepted=true;
  const follow={user_id:'bob',recipient:'alice',urgent:false,...await friend.seal('after','alice',false)};
  verify((await remote.open(follow)).locked,'revoked still reads');
  verify((await master.open(follow)).body==='after','new epoch');

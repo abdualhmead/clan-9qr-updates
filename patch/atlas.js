@@ -307,7 +307,7 @@ function groupFrames({ctx,host,rows,pending,accept,valid,status}){
    // One leader can start a round promptly. Other authors back off to
    // coalesce simultaneous starts, especially in a room full of planners.
    const authors=ctx.roster().filter(m=>m.draw).map(m=>m.id).sort();
-   const offset=ctx.isLeader()?0:Math.min(430,95+Math.max(0,authors.indexOf(ctx.uid))*32);
+   const offset=ctx.isLeader()?0:Math.min(380,55+Math.max(0,authors.indexOf(ctx.uid))*23);
    // An active drawer can pull a fresh frame directly instead of waiting for its own broadcast.
    if(!busy)later(Math.max(46,lastRequest+72-performance.now()));else soon=true;
    wakeTimer=setTimeout(()=>{
@@ -512,10 +512,12 @@ function planning({ctx,view,root,map,$,hint}){
    const previous=el._points,full=points.join(' ');
    cancelAnimationFrame(el._anim);
    const start=performance.now(),size=previous?.length||0;
-   const duration=Math.min(115,Math.max(45,(start-(el._sampleAt||start-95))*.83));el._sampleAt=start;
+   const gap=start-(el._sampleAt||start-95);el._sampleAt=start;
+   const duration=gap>250?40:Math.min(105,Math.max(40,gap*.79));
    if(size<2||points.length<=size||points.length-size>128||document.hidden||root.host.hidden){
      el.setAttribute('points',points.length===2?[...points,...points].join(' '):full);return;
    }
+   // If the last frame was interrupted, catch up to the previous endpoint.
    const prefix=points.slice(0,size).join(' ');
    function draw(now){
      if(disposed||!el.isConnected)return;
