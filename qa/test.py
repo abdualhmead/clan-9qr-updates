@@ -72,16 +72,20 @@ async def run():
     async for msg in ws:
      websockets.broadcast(clients-{ws},msg)
    finally:clients.discard(ws)
-  server=await websockets.serve(relay,'127.0.0.1',0,compression=None)
+  from http import HTTPStatus
+  def serve_test(conn,request):
+   if request.headers.get('Upgrade','').lower()=='websocket':return None
+   doc=conn.respond(HTTPStatus.OK,body if request.path[1:].isdigit() else '')
+   del doc.headers["Content-Type"]
+   doc.headers["Content-Type"]="text/html; charset=utf-8"
+   return doc
+  server=await websockets.serve(relay,'127.0.0.1',0,compression=None,process_request=serve_test)
   port=server.sockets[0].getsockname()[1]
   origin='http://127.0.0.1:'+str(port)+'/'
-  print("local bus ready",flush=True)
-  for context in contexts:
-   await context.route('**/*',lambda r:r.fulfill(status=200,content_type='text/html',body=body) if r.request.resource_type=='document' and r.request.url.startswith(origin) else r.abort())
   errors=[]
   async def page(i):
    p=await contexts[i%4].new_page()
-   p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") else None)
+   p.on('console',lambda e:print(e.text,flush=True) if e.text.startswith("diagnostic") or e.type=="error" else None)
    p.on('pageerror',lambda e:errors.append(str(e)[:65]))
    await p.goto(origin+str(i))
    await p.evaluate("""port=>new Promise((resolve,reject)=>{
