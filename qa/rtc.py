@@ -15,7 +15,7 @@ const reportAsync=()=>errors++,say=msg=>{if(msg.startsWith('تعذّر إعدا�
 const room={send:async()=>'ok'},notify=async()=>{};
 const db={realtime:{setAuth:async()=>{}},channel(key){
  const bus=new BroadcastChannel(key),callbacks={};
- bus.onmessage=({data})=>callbacks[data.event]?.(data);
+ bus.onmessage=({data})=>setTimeout(()=>callbacks[data.event]?.(data),key.startsWith('ink:')?60:10);
  return {bus,state:'joined',on(_,o,f){callbacks[o.event]=f;return this},subscribe(f){queueMicrotask(()=>f('SUBSCRIBED'));return this},async send(e){sent++;bus.postMessage(JSON.parse(JSON.stringify(e)));return 'ok'}}
 },async removeChannel(c){c.bus.close()}};
 """
@@ -28,6 +28,35 @@ stats="""async()=>{
  }));
  return [...[0,1,2,3].map(i=>values.reduce((t,v)=>t+v[i],0)),sent,errors,issues]
 }"""
+async def draw_all(ps):
+ import statistics
+ async def prepare(p):
+  await p.add_script_tag(path=str(base/'atlas.js'))
+  await p.add_script_tag(path='qa/board-fixture.js')
+  x,y=await p.evaluate('pick')
+  await p.mouse.move(x,y)
+ await asyncio.gather(*(prepare(p) for p in ps))
+ await asyncio.sleep(7)
+ for test in range(3):
+  async def runpen(p):
+   await p.mouse.down()
+   await p.evaluate('stroke()')
+   await p.mouse.up()
+  await asyncio.gather(*(runpen(p) for p in ps))
+  await asyncio.sleep(2.4)
+  samples=await asyncio.gather(*(p.evaluate('readInk()') for p in ps))
+  starts={s['uid']:s['start'] for s in samples}
+  times=[]
+  for s in samples:
+   assert len(s['strokes'])==len(ps)*(test+1)
+   for author,id,points,shown in s['strokes']:
+    assert points==shown and len(points.split())>=90
+    if author!=s['uid'] and s['first'][id]>=starts[author]:
+     times.append(s['first'][id]-starts[author])
+  assert len(times)==len(ps)*(len(ps)-1),len(times)
+  print('Round, remote pairs, median, p95 ms and identical coordinates',test+1,len(times),round(statistics.median(times)),round(sorted(times)[int(.95*len(times))]),flush=True)
+ await asyncio.gather(*(p.evaluate('dropBoard()') for p in ps))
+
 async def run():
  async with async_playwright() as pw:
   browser=await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/google-chrome'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage'])
@@ -57,6 +86,8 @@ async def run():
    await asyncio.sleep(2)
    r=await sample()
    if r[1]==r[2]==expected:break
+  if os.getenv('DRAW'):
+   await draw_all(ps)
   await asyncio.sleep(3)
   f=await sample()
   await asyncio.gather(*(p.evaluate("()=>hangUp()") for p in ps))

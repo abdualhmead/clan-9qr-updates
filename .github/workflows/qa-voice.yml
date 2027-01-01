@@ -15,11 +15,16 @@ jobs:
       - name: Prepare verified UI shell and isolated media test
         run: |
           node pages.mjs
-          cp qa/call.js qa/voice.js public/
           python3 -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: playwright==1.56.0
           google-chrome --version
+      - name: Simultaneous voice and drawing on prior release
+        continue-on-error: true
+        run: |
+          DRAW=1 PARTICIPANTS=15 .venv/bin/python qa/rtc.py
+      - name: Test candidate with synthetic tiles
+        run: cp qa/atlas.js qa/call.js qa/voice.js public/
       - name: Three participants with synthetic microphones
         run: PARTICIPANTS=3 .venv/bin/python qa/rtc.py
       - name: Fifteen participants with 210 incoming media streams
-        run: PARTICIPANTS=15 .venv/bin/python qa/rtc.py
+        run: DRAW=1 PARTICIPANTS=15 .venv/bin/python qa/rtc.py
