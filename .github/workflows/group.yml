@@ -26,4 +26,4 @@ jobs:
           PARTICIPANTS: ${{ matrix.users }}
           CHROME: /usr/bin/google-chrome
           AUDIO: '1'
-        run: python qa/test.py
+        run: ulimit -n 32768 && python qa/test.py
