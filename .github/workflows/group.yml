@@ -22,6 +22,9 @@ jobs:
           node pages.mjs
           pip install playwright==1.55.0 websockets==15.0.1
           if test "${{ matrix.version }}" = trial && test -d patch; then cp patch/* public/; fi
+      - name: Test device approval and recovery
+        if: matrix.version == 'trial'
+        run: python qa/vault-browser.py
       - name: Draw with virtual microphones
         env:
           PARTICIPANTS: ${{ matrix.users }}

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.supabase.co; manifest-src 'self'; worker-src 'self'; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<title>CLAN 9QR | 4.4.0</title>
+<meta name="description" content="Clan 9qr — مجتمع ROB RUN للتواصل والتنسيق بين أعضاء الكلان">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b1116">
+<link rel="stylesheet" href="style.css?v=440">
+<link rel="stylesheet" href="identity.css?v=440">
+<script defer src="supabase.js"></script>
+<script defer src="config.js"></script>
+<script defer src="runtime.js?v=440"></script>
+<script defer src="background.js?v=440"></script>
+<script defer src="app.js?v=440"></script>
+<script defer src="private.js?v=440"></script>
+<script defer src="topics.js?v=440"></script>
+<script defer src="voice.js?v=440"></script>
+<script defer src="call.js?v=440"></script>
+<script defer src="features.js?v=440"></script>
+<script defer src="messaging.js?v=440"></script>
+<script defer src="alerts.js?v=440"></script>
+<script defer src="ux.js?v=440"></script>
+<link rel="stylesheet" href="entry.css?v=440">
+<script defer src="entry.js?v=440"></script>
+<link rel="stylesheet" href="dashboard.css?v=440">
+<script defer src="dashboard.js?v=440"></script>
+</head>
+<body>
+<video id="entryVideo" muted loop playsinline preload="none" poster="entry-poster.webp" aria-hidden="true"><source src="1-pingpong.mp4" type="video/mp4"></video>
+<div id="splash" role="dialog" aria-label="شعار Clan 9qr">
+  <img src="9qr-logo.webp" alt="9QR ROB RUN" draggable="false">
+  <p>Clan 9qr</p>
+  <button id="enterApp" type="button">اضغط للدخول</button>
+  <small>اضغط للدخول إلى مجتمعك</small>
+</div>
+<audio id="introFalcon" preload="none" src="falcon-user-v2.mp3"></audio>
+<p id="msg" role="status"></p>
+
+<form id="login" class="card" hidden>
+  <h1>Clan 9qr</h1>
+  <input id="email" aria-label="اسم المستخدم" type="text" autocapitalize="off" dir="auto" placeholder="اسم المستخدم" autocomplete="username" required>
+  <label class="remember"><input type="checkbox" id="remember"> تذكّرني على هذا الجهاز</label>
+  <input id="pass" aria-label="كلمة السر" type="password" placeholder="كلمة السر" autocomplete="current-password" required>
+  <button>دخول</button>
+</form>
+
+<div id="ring" hidden><span id="ringtext"></span><button id="answer" type="button" class="primary">رد</button><button id="ignore" type="button" class="danger">تجاهل</button></div>
+<div id="releaseNotice" role="status" hidden><span id="releaseText"></span><button id="restartNow" type="button">تطبيق الآن</button><button id="restartLater" type="button">لاحقًا</button></div><div id="banner" role="alert" hidden><b id="bannertext"></b><button id="ack" type="button">أقبل الفزعة</button><button id="declineAlert" type="button">أعتذر</button><button type="button" id="dismissHere">إخفاء التنبيه على هذا الجهاز فقط</button></div>
+<div id="app" hidden>
+  <aside>
+    <header class="identity-head"><img class="identity-emblem" src="icon-192.png" alt="" draggable="false"><div class="identity-wordmark"><b id="brand" dir="ltr">CLAN 9QR</b><span class="identity-version" dir="ltr">4.4.0</span></div><div id="leaderStatus" hidden></div><b id="me"></b><span id="networkPill" class="network-pill" role="status">اتصالك: جارٍ الاتصال</span></header>
+    <button id="alarm" type="button" class="danger">🚨 ابي فزعه!</button>
+    <div id="pinned"></div>
+    <div class="room-tools">
+      <input type="search" dir="auto" id="roomFilter" placeholder="ابحث عن عضو أو قناة" aria-label="ابحث عن عضو أو قناة" autocomplete="off">
+      <button type="button" id="onlyUnread" title="غير المقروءة فقط" aria-label="غير المقروءة فقط" aria-pressed="false">◉</button>
+    </div>
+    <div id="roomSummary"><span>المحادثات</span><b id="availableNow"></b></div>
+    <ul id="chats" aria-label="المحادثات"></ul>
+
+  </aside>
+  <main>
+    <header class="conversation-head"><button id="back" type="button" aria-label="رجوع إلى القائمة">➜</button><div class="conversation-title"><b id="title"></b><small id="headerContext" hidden></small></div><span id="peerPresence" class="peer-presence" role="status" hidden></span><button id="call" type="button">📞 اتصال</button></header>
+    <div id="callbar" hidden><div class="call-top"><span id="callinfo"></span><button id="pttHold" type="button" hidden>اضغط للتحدث (F8)</button><button id="mute" type="button">كتم المايك</button><button id="deafen" type="button" aria-pressed="false">كتم الاستماع</button><button id="hang" type="button" class="danger">إنهاء</button></div><div id="callPeers" class="call-peers"></div><small id="callQuality" aria-live="polite"></small></div>
+    <section id="chat">
+      <div class="chat-tools"><div class="chat-tools-row"><input id="chatSearch" aria-label="بحث في المحادثة" class="chat-search" maxlength="80" placeholder="🔎 ابحث في هذه المحادثة"><button id="searchHistory" type="button">بحث السجل</button><button id="clearSearch" type="button" title="مسح البحث">مسح البحث</button><button id="savedFilter" type="button" aria-pressed="false" title="المحفوظة على هذا الجهاز">📌 محفوظاتي</button><button id="sharedPinFilter" type="button" hidden>المثبتة للجميع</button></div>
+      <details class="search-details"><summary>خيارات البحث</summary><button type="button" id="hideHistory">مسح المحادثة عندي</button><button type="button" hidden id="restoreHistory">استرجاع المحادثة</button><div class="search-fields"><label>المرسل<select id="searchAuthor"><option value="">كل الأعضاء</option></select></label><label>من تاريخ<input id="searchFrom" type="date" lang="en-US" dir="ltr"></label><label>إلى تاريخ<input id="searchTo" type="date" lang="en-US" dir="ltr"></label></div></details>
+      <p id="searchStatus" role="status" class="muted"></p></div>
+      <button id="loadOlder" class="mini history-button" type="button" hidden>تحميل رسائل أقدم</button>
+      <div id="replyPreview" class="reply-preview" hidden></div>
+      <ul id="messages" aria-label="رسائل المحادثة"></ul><div id="outbox" class="outbox" hidden></div><p id="typingState" class="typing-state" aria-live="polite"></p>
+      <div id="attach" hidden><span></span><button type="button" class="mini">إلغاء</button></div>
+      <form id="send"><button id="urgent" type="button" aria-label="رسالة عاجلة" title="رسالة عاجلة" aria-pressed="false">🚨</button><button id="pickShot" class="file" type="button" aria-label="إرفاق صورة" title="إرفاق صورة">📎</button><input id="shot" aria-label="إرفاق صورة" type="file" accept="image/png,image/jpeg,image/webp" hidden><select id="mentionMember" class="mention-select" hidden aria-label="إشارة إلى عضو"><option value="">@ إشارة</option></select><input id="text" dir="auto" aria-label="نص الرسالة" maxlength="500" placeholder="اكتب رسالة" autocomplete="off"><button type="submit">إرسال</button></form>
+    </section>
+    <section id="orders" hidden>
+      <form id="post" class="stack manager"><h3>إنشاء توجيه جديد للأعضاء</h3><textarea id="order" maxlength="1000" placeholder="اكتب التوجيه أو الإعلان هنا…" required></textarea><label><input id="pinit" type="checkbox"> تثبيت في الأعلى</label><button>نشر وتنبيه الكل</button></form>
+      <h3>التوجيهات السابقة والمثبتة</h3><ul id="orderList"></ul>
+    </section>
+    <section id="roster" hidden>
+      <div class="roster-heading"><div><h3>أعضاء الكلان</h3><p class="muted">حالة الاتصال والتعريفات الشخصية للأعضاء</p></div></div>
+      <div id="rosterStats" class="roster-stats" aria-live="polite"></div>
+      <div class="roster-tools"><input id="rosterSearch" aria-label="بحث في أعضاء الكلان" type="search" placeholder="ابحث باسم العضو أو اسم اللعبة..." autocomplete="off"><select id="rosterFilter" aria-label="تصفية الأعضاء"><option value="all">كل الأعضاء</option><option value="online">متصلون الآن</option><option value="ingame">داخل اللعبة</option><option value="busy">مشغولون</option><option value="offline">غير متصلين</option></select></div>
+      <ul id="rosterList" class="roster-grid"></ul>
+      <form id="profile" class="stack roster-profile"><h3>ملفي الشخصي</h3><p class="muted">حدّث بياناتك التي تظهر لبقية أعضاء الكلان.</p><input id="gname" maxlength="40" placeholder="اسمي داخل اللعبة"><input id="grole" maxlength="30" placeholder="دوري أو تخصصي"><select id="gstatus"><option value="online">متاح</option><option value="ingame">داخل اللعبة</option><option value="busy">مشغول</option></select><textarea id="gnotes" maxlength="300" placeholder="نبذة أو ملاحظات عنك"></textarea><button>حفظ الملف الشخصي</button></form>
+    </section>
+    <section id="alerts" hidden>
+      <div class="leader-tools admin" hidden><button id="clearAlerts" type="button" class="danger">مسح سجل الاستنفار بالكامل</button></div>
+      <form id="alertForm" class="stack"><h3>إرسال نداء فزعة للأعضاء</h3><label>أولوية النداء<select id="alertPriority"><option value="normal">عادي</option><option value="high">عالية</option><option value="critical">حرجة</option></select></label><textarea id="atext" maxlength="185" placeholder="اكتب سبب الفزعة باختصار" required></textarea><button class="danger">🆘 إرسال نداء فزعة</button></form>
+      <p id="alertPermission" class="muted" hidden>تقدر تستقبل النداءات وترد عليها. لإرسال نداء، اطلب الإذن من القائد أو النائب.</p><ul id="alertList"></ul>
+    </section>
+    <section id="audit" hidden><div class="leader-tools admin" hidden><button id="clearAudit" type="button" class="danger">مسح السجل بالكامل</button></div><div class="logFilter"><input type="search" id="findLog" placeholder="ابحث في السجل…" aria-label="بحث في السجل"><select id="logKind" aria-label="نوع الحدث"><option value="">الكل</option><option value="members">الأعضاء</option><option value="orders">التوجيهات</option><option value="alerts">الفزعات</option><option value="messages">الرسائل العامة</option></select></div><p id="emptyLog" hidden>لا توجد نتائج مطابقة.</p><ul id="auditList"></ul></section>
+    <section id="ranks" hidden>
+      <form id="add" class="stack manager"><h3>إضافة عضو</h3><input id="uname" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="اسم المستخدم (إنجليزي)" autocomplete="off" required><input id="dname" minlength="1" maxlength="30" placeholder="الاسم في الكلان" required><input id="upass" type="password" minlength="6" placeholder="كلمة سر (6 أحرف أو أكثر)" autocomplete="new-password" required><button>إضافة عضو</button></form>
+      <div id="rankManagement" class="stack manager"><h3>إدارة الرتب والصلاحيات</h3><p class="muted">محنك تلقائية للقائد والنائب. يمنحها القائد للعضو للتخطيط في لوتي ومسح عمله فقط. عند سحب محنك يُحذف تخطيط العضو في لوتي. القائد وحده يقدر يحذف تخطيط ودبابيس الآخرين. القائد والنائب يمنحان إذن الاستنفار للأعضاء. سحب الإذن وتغيير الرتب للقائد فقط. النائب يضيف الأعضاء ويحذف الأعضاء العاديين فقط.</p><ul id="rankList"></ul></div>
+      <h3>إدارة الأعضاء</h3><ul id="memberList" class="manager"></ul>
+    </section>
+    <section id="settings" hidden>
+      <div class="settings-jump" role="group" aria-label="انتقال سريع بين الإعدادات">
+        <button type="button" data-panel="appearance">المظهر</button>
+        <button type="button" data-panel="voicePanel">الصوت</button>
+        <button type="button" data-panel="pushPanel">الإشعارات</button>
+        <button type="button" data-panel="accountProfile">الحساب</button>
+        <button type="button" data-panel="updatesPanel">التحديث</button>
+      </div>
+      <div class="stack" id="appearance"><h3>المظهر والخصوصية</h3>
+        <div class="display-options">
+          <label>الألوان<select id="appTone"><option value="gold">ذهبي الصقر</option><option value="ice">أزرق جليدي</option></select></label>
+          <label>عرض الرسائل<select id="chatScale"><option value="regular">عادي</option><option value="compact">متقارب</option><option value="large">خط كبير</option></select></label>
+        </div>
+        <label><input type="checkbox" id="concealChat"> إخفاء المحادثات عند الانتقال إلى نافذة أخرى</label>
+        <small>تُحفظ اختيارات العرض على هذا الجهاز. ترجع المحادثة للظهور عند العودة إلى النافذة.</small>
+      </div>
+      <div class="stack" id="voicePanel"><h3>الصوت وأجهزة ويندوز</h3>
+        <div class="device-grid"><label>الميكروفون<select id="micDevice"><option value="">افتراضي ويندوز</option></select></label><label>السماعة / مخرج الصوت<select id="speakerDevice"><option value="">افتراضي ويندوز</option></select></label></div>
+        <div class="voice-actions"><button id="refreshDevices" type="button">اكتشاف أجهزة ويندوز</button><button id="windowsSound" type="button">إعدادات صوت ويندوز</button><button id="pickSpeaker" type="button" hidden>اختيار مخرج من النظام</button></div>
+        <p id="deviceStatus" class="muted" role="status">يُستخدم جهاز ويندوز الافتراضي حتى تختار جهازًا.</p>
+        <div class="voice-checks"><label><input id="echoCancel" type="checkbox" checked> إزالة الصدى</label><label><input id="noiseSuppress" type="checkbox" checked> تقليل الضوضاء</label><label><input id="autoGain" type="checkbox"> تحسين الكسب تلقائيًا</label></div>
+        </div><div id="talkPanel" class="stack"><h3>طريقة التحدث والتحكم بالصوت</h3><label>طريقة التحدث<select id="talkMode"><option value="vad">تنشيط بالصوت</option><option value="ptt">اضغط للتحدث (F8)</option><option value="open">مايك مفتوح أثناء المكالمة</option></select></label>
+        <div class="voice-checks"><label><input id="autoThreshold" type="checkbox"> حساسية تلقائية</label><label><input id="micLoopback" type="checkbox"> سماع صوتي ثابت أثناء الاختبار (استخدم سماعات الرأس)</label></div><label>اختصار التحدث<select id="pttKey" dir="ltr"><option>F2</option><option>F3</option><option>F4</option><option>F6</option><option>F7</option><option>F8</option><option>F9</option><option>F10</option><option>F11</option><option>F12</option></select></label></div><div id="levelPanel" class="stack"><h3>مستويات الصوت والحساسية</h3><label>مستوى إدخال المايك <span id="inputGainValue"></span><input id="inputGain" type="range" min="0" max="150" step="5" value="100"></label><label>مستوى الاستماع <span id="outputGainValue"></span><input id="outputGain" type="range" min="0" max="100" value="100"></label><label>حساسية المايك <span id="sensitivityValue"></span><input id="micSensitivity" type="range" min="0" max="100" value="50"></label>
+        <div class="mic-meter"><meter id="micLevel" min="0" max="100" value="0"></meter><small id="micLevelText">مستوى المايك</small><small id="micGate" role="status">بوابة الصوت — غير نشطة</small></div>
+        <div class="voice-actions"><button id="testMic" type="button">اختبار المايك</button><button id="testSpeaker" type="button">اختبار السماعة</button></div>
+        <small class="muted">الاختبار محلي ولا يسجل الصوت. اختصار التحدث يعمل عندما تكون نافذة الكلان مركّزة. الحساسية تحدد متى يُرسل الصوت؛ سماع نفسك للاختبار يتجاوز البوابة والمعالجة التلقائية حتى لا يتذبذب مستوى الصوت. تغييرات المايك تُطبّق في المكالمة التالية أو عبر زر تطبيق الآن.</small>
+        <button id="applyMic" type="button" hidden>تطبيق المايك في المكالمة الحالية</button>
+      </div>
+      <div class="stack" id="pushPanel"><h3>إشعارات الخلفية</h3>
+        <div role="status"><p id="liveState">جارٍ الاتصال…</p><p id="pushState"></p></div>
+        <button id="bell" type="button">فعّل الإشعارات</button><button id="tryPush" type="button">اختبار الإشعارات</button><div class="voice-actions"><button id="tryChatNotify" type="button">اختبار فتح المحادثة من الإشعار</button><button id="tryAlertNotify" type="button">اختبار فتح الفزعة من الإشعار</button></div><label><input id="hidePreview" type="checkbox"> إخفاء اسم المرسل أيضًا في إشعار سطح المكتب الخاص</label>
+        <small>الاختبار محلي. للتأكد من وصول الرسائل، جرّب رسالة من عضو آخر والتطبيق في الخلفية.</small>
+      </div>
+      <div class="stack" id="diagnosticsPanel"><h3>حالة التطبيق والأداء · 4.4.0</h3>
+        <p id="diagnostics" class="diagnostics-summary" role="status"></p><p id="systemMetrics" class="diagnostics-summary muted"></p>
+        <button id="refreshDiagnostics" type="button">تحديث القياسات</button>
+        <button id="copyDiagnostics" type="button">نسخ تقرير الأداء</button>
+        <small>قياسات محلية منذ آخر تشغيل، دون محتوى الرسائل أو بيانات الحساب.</small>
+      </div>
+      <form id="accountProfile" class="stack"><h3>بيانات الحساب</h3><button type="button" id="trustedDevices" class="primary">الأجهزة الموثوقة</button><input id="displayname" aria-label="الاسم الظاهر" maxlength="30" placeholder="الاسم الظاهر في الكلان" required><input id="newusername" aria-label="اسم المستخدم للدخول" minlength="3" pattern="[A-Za-z0-9_]{3,20}" maxlength="20" placeholder="اسم المستخدم للدخول (إنجليزي)" autocomplete="username" required><button>حفظ بيانات الحساب</button><small class="muted">تغيير اسم الدخول لا يغيّر كلمة السر، والاسم الظاهر هو الذي يراه بقية الأعضاء.</small></form>
+      <form id="change" class="stack"><h3>تغيير كلمة السر</h3><input id="newpass" aria-label="كلمة سر جديدة" type="password" minlength="6" placeholder="كلمة سر جديدة (6 أحرف أو أكثر)" autocomplete="new-password" required><button>تغيير كلمة السر</button></form>
+
+      <div class="stack update-panel" id="updatesPanel"><div class="update-heading"><h3>تحديث تطبيق كلان صقر</h3><span id="updateVersion" class="update-version" dir="ltr">4.4.0</span></div>
+        <img class="confirmLogo" alt="" src="icon-192.png"><p id="updateState" role="status" class="muted">جارٍ قراءة حالة الإصدار…</p>
+        <div class="voice-actions"><button id="update" class="primary" type="button">تحديث التطبيق</button><button id="applyUpdate" type="button" hidden>إعادة التشغيل وتطبيق التحديث</button></div>
+        <small id="updateHint">يُنزل التحديث تلقائيًا. يطبّق عند الخمول بعد حفظ عملك أو عند التشغيل التالي.</small><details class="whatsNew"><summary>ملاحظات الإصدار 4.4.0</summary>عودة رموز المباني والسرقات في لوتي، وزر مباشر لتشغيل التخطيط والمشاهدة بسلاسة وإيقاف المزامنة عند الانتهاء.</details>
+      </div>
+      <div class="stack shortcuts"><h3>اختصارات لوحة المفاتيح</h3><p><kbd>Ctrl+K</kbd> البحث · <kbd>Ctrl+,</kbd> الإعدادات · <kbd id="shortcutPttKey">F8</kbd> اضغط للتحدث · <kbd>Esc</kbd> إغلاق القائمة</p><small>هذه الاختصارات داخل نافذة البرنامج.</small></div><p class="account-actions"><button id="out" type="button">خروج</button> <button id="outAll" type="button">خروج من جميع الأجهزة</button></p>
+    </section>
+  </main>
+  <div class="rail"><div class="railBrand" dir="ltr"><img src="icon-192.png" alt="">9QR</div><nav aria-label="التنقل"><button type="button" data-page="alerts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17v-6a7 7 0 0 1 14 0v6M3 21v-4h18v4zM12 1v1M3 3l2 2M21 3l-2 2M9 12v-1a3 3 0 0 1 3-3"/></svg><span>الاستنفار</span></button>
+<button type="button" data-page="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M16 3a4 4 0 0 1 0 8M18 14q4 1 4 6"/></svg><span>اللاعبين</span></button>
+<button type="button" id="openClanMap" aria-haspopup="dialog" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg><span>الخريطة</span></button>
+<button type="button" data-page="audit" id="auditNav" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6"/></svg><span>السجل</span></button>
+<button type="button" data-page="ranks" class="manager" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-5 9-9 10-4-1-9-5-9-10V6z"/></svg><span>الرتب والصلاحيات</span></button>
+<button type="button" data-page="orders"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10l20-8-8 20-3-9-9-3zM11 13L22 2"/></svg><span>التوجيه</span></button>
+<button type="button" data-page="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l1-3h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1zM12 9a3 3 0 1 0 .01 0"/></svg><span>الإعدادات</span></button>
+</nav><div class="railUser" dir="ltr"><img src="icon-192.png" alt=""><b id="railName" dir="auto"></b><span id="railRole"></span></div></div>
+</div>
+<div id="audios" hidden></div><dialog id="imageViewer" aria-label="عرض الصورة"><header class="viewer-head"><b>الصورة</b><button id="imageClose" type="button" aria-label="إغلاق الصورة">×</button></header><p id="imageStatus" role="status"></p><img id="viewerImage" alt="الصورة المرفقة" hidden><button id="imageRetry" type="button" hidden>إعادة المحاولة</button></dialog>
+</body>
+</html>
