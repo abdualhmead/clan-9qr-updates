@@ -49,7 +49,7 @@ function flushSignals(owner){
 function speechDescription(desc){
  const sdp=desc.sdp;
  const opus=sdp.match(/^a=rtpmap:(\d+) opus\/48000/im);
- if(!opus || !/^a=ptime:20\r?$/m.test(sdp))return desc;
+ if(!opus)return desc;
  const prefix='a=fmtp:'+opus[1]+' ';
  const lines=sdp.split('\r\n').map(line=>{
    if(line==='a=ptime:20')return 'a=ptime:40';
@@ -57,6 +57,7 @@ function speechDescription(desc){
    const parts=line.slice(prefix.length).split(';').filter(x=>!/^\s*(maxaveragebitrate|usedtx|stereo)=/.test(x));
    return prefix+[...parts,'maxaveragebitrate=28000','usedtx=1','stereo=0'].join(';');
  });
+ if(!lines.some(x=>x.startsWith('a=ptime:')))lines.splice(lines.length-1,0,'a=ptime:40');
  return {type:desc.type,sdp:lines.join('\r\n')};
 }
 async function signal(to,data,owner=call){

@@ -20,7 +20,7 @@ jobs:
       - name: Prepare browser and verified client
         run: |
           node pages.mjs
-          pip install playwright==1.55.0
+          pip install playwright==1.55.0 websockets==15.0.1
           if test "${{ matrix.version }}" = trial && test -d patch; then cp patch/* public/; fi
       - name: Draw with virtual microphones
         env:
