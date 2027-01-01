@@ -48,7 +48,8 @@
  if(root.querySelector('.ink')||!root.getElementById('drawing').hidden)throw Error('disabled');
  live.click();
  window.pause=async()=>{live.click();const n=reads;await wait(450);return reads===n&&!root.querySelector('.ink')&&root.querySelectorAll('.site').length===6};
- const layer=root.querySelector('.ink');
+ let layer=root.querySelector('.ink');
+ window.resumeBoard=()=>{live.click();layer=root.querySelector('.ink')};
  const first={};
  const observer=new MutationObserver(()=>{
   for(const e of layer.querySelectorAll('[data-plan]'))if(!first[e.dataset.plan])first[e.dataset.plan]=now();

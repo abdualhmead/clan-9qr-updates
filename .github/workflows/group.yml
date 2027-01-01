@@ -10,7 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         users: [15,20]
-        version: [trial]
+        version: [trial,baseline]
+        include:
+          - users: 20
+            version: media
+          - users: 15
+            version: media
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -21,13 +26,13 @@ jobs:
         run: |
           node pages.mjs
           pip install playwright==1.55.0 websockets==15.0.1
-          if test "${{ matrix.version }}" = trial && test -d patch; then cp patch/* public/; fi
+          if test "${{ matrix.version }}" != baseline && test -d patch; then cp patch/* public/; fi
       - name: Test device approval and recovery
-        if: matrix.version == 'trial'
+        if: matrix.version != 'baseline'
         run: python qa/vault-browser.py
       - name: Draw with virtual microphones
         env:
           PARTICIPANTS: ${{ matrix.users }}
           CHROME: /usr/bin/google-chrome
-          AUDIO: '1'
+          AUDIO: ${{ matrix.version == 'media' && '1' || '' }}
         run: ulimit -n 32768 && python qa/test.py

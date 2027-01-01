@@ -57,12 +57,20 @@ async def draw_all(ps):
   assert len(times)==len(ps)*(len(ps)-1),len(times)
   print('Round, remote pairs, median, p95 ms and identical coordinates',test+1,len(times),round(statistics.median(times)),round(sorted(times)[int(.95*len(times))]),flush=True)
  assert all(await asyncio.gather(*(p.evaluate("pause()") for p in ps)))
+ # Resume on just one client, relying only on durable storage for catch-up.
+ p=ps[-1]
+ await p.evaluate('resumeBoard()')
+ await asyncio.sleep(1.5)
+ restored=await p.evaluate('readInk()')
+ assert len(restored['strokes'])==len(ps)*3
+ assert all(points==shown for _,_,points,shown in restored['strokes'])
+ print('PASS live mode paused and rejoined, full restored stroke count',len(restored['strokes']),flush=True)
  await asyncio.gather(*(p.evaluate('dropBoard()') for p in ps))
 
 async def run():
  async with async_playwright() as pw:
   async def launch():return await pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-dev-shm-usage','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--disable-backgrounding-occluded-windows'])
-  browsers=await asyncio.gather(*(launch() for _ in range(3 if n>15 else 2)))
+  browsers=await asyncio.gather(*(launch() for _ in range(2)))
   contexts=[await b.new_context(service_workers='block') for b in browsers]
   import websockets,json
   clients=set()
